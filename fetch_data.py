@@ -40,14 +40,27 @@ def fetch(params, retries=2, base_url=BASE_URL):
     params = dict(params)
     params["token"] = TOKEN
     last_exc = None
-    for attempt in range(retries):
+    n429 = 0
+    attempt = 0
+    while attempt < retries:
         try:
             resp = requests.get(base_url, params=params, timeout=90)
+            if resp.status_code == 429 and n429 < 6:
+                # Limite do Movidesk (10 req/min por token): espera a janela abrir e tenta de novo,
+                # sem gastar as tentativas normais (desde 2026-11-27 18:39 isso derrubava todo o ciclo).
+                n429 += 1
+                try:
+                    espera = int(resp.headers.get("Retry-After", 0))
+                except ValueError:
+                    espera = 0
+                time.sleep(min(max(espera, 20 * n429), 90))
+                continue
             resp.raise_for_status()
             return resp.json()
         except requests.exceptions.RequestException as exc:
             last_exc = exc
-            if attempt < retries - 1:
+            attempt += 1
+            if attempt < retries:
                 time.sleep(2)
     raise last_exc
 
