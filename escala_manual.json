@@ -1,5 +1,5 @@
 {
-  "salvo_em": "2026-12-02T14:16:38.471Z",
+  "salvo_em": "2026-12-02T14:16:40.171Z",
   "manual": {
     "2026-11-23": {
       "12": {
@@ -226,16 +226,27 @@
       "13": {
         "0": "João Matoso||",
         "1": "Gustavo Linke|João Matoso|",
-        "2": "João Matoso||",
+        "2": "Vitor Andrade||",
         "4": "Alexander Junior||",
         "5": "André Lorena|Vitor Hugo|"
       },
       "14": {
         "0": "João Matoso||",
-        "1": "Gustavo Linke|João Matoso|"
+        "1": "Gustavo Linke|João Matoso|",
+        "2": "Vitor Andrade||"
       },
       "15": {
-        "1": "Gustavo Linke||"
+        "1": "Gustavo Linke||",
+        "2": "Vitor Andrade||"
+      },
+      "16": {
+        "2": "Vitor Andrade||"
+      },
+      "17": {
+        "2": "Vitor Andrade||"
+      },
+      "18": {
+        "2": "Vitor Andrade||"
       }
     }
   }
