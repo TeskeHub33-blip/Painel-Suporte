@@ -1,56 +1,6 @@
 {
-  "salvo_em": "2026-12-10T15:30:11.444Z",
+  "salvo_em": "2026-12-14T23:23:55.952Z",
   "manual": {
-    "2026-11-26": {
-      "11": {
-        "0": "Laura A. Machado|Guilherme Paredes|"
-      },
-      "12": {
-        "0": "Laura A. Machado|Guilherme Paredes|",
-        "1": "Gustavo Linke|Maria Paula|João Matoso"
-      },
-      "13": {
-        "0": "Laura A. Machado|Guilherme Paredes|"
-      },
-      "14": {
-        "0": "Laura A. Machado|Guilherme Paredes|",
-        "1": "Gustavo Linke|Alexander Junior|"
-      },
-      "15": {
-        "0": "Guilherme Meyer|Guilherme Paredes|",
-        "1": "Gustavo Linke|Alexander Junior|"
-      },
-      "16": {
-        "0": "Guilherme Paredes||"
-      },
-      "17": {
-        "0": "Guilherme Paredes||"
-      }
-    },
-    "2026-11-27": {
-      "9": {
-        "0": "João Matoso||"
-      },
-      "10": {
-        "0": "João Matoso||"
-      },
-      "11": {
-        "0": "João Matoso||",
-        "1": "Guilherme Marcarini|João Matoso|",
-        "4": "Guilherme Meyer||"
-      },
-      "12": {
-        "0": "Maria Paula||",
-        "4": "Guilherme Meyer|Guilherme Meyer|"
-      },
-      "13": {
-        "0": "Maria Paula||",
-        "4": "Guilherme Meyer|Guilherme Meyer|"
-      },
-      "15": {
-        "0": "Guilherme Meyer||"
-      }
-    },
     "2026-11-30": {
       "8": {
         "5": "Vitor Hugo||"
@@ -336,6 +286,17 @@
     "2026-12-10": {
       "12": {
         "2": "Alexander Junior|João Matoso|Alexander Junior"
+      }
+    },
+    "2026-12-14": {
+      "20": {
+        "0": "Monique Zeferino||"
+      },
+      "21": {
+        "0": "Monique Zeferino||"
+      },
+      "22": {
+        "0": "Monique Zeferino||"
       }
     }
   }
