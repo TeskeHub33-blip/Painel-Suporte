@@ -1,7 +1,7 @@
 // Utilitarios das funcoes da Vercel (o prefixo _ impede que vire rota).
 const crypto = require('crypto');
 
-const REPO = 'TeskeHub33-blip/Painel-Suporte';
+const REPO = 'WellingtonTeske/Painel-Suporte';
 const VALIDADE_MS = 8 * 60 * 60 * 1000;
 
 function chave() {

@@ -36,7 +36,7 @@ V14_CSS = """
 
 V14_JS = r"""
 // ===== Aba Configuracao: automacao de chamados =====
-const CFG_REPO = 'TeskeHub33-blip/Painel-Suporte';
+const CFG_REPO = 'WellingtonTeske/Painel-Suporte';
 function cfgLeJson(id, padrao) { try { return JSON.parse(document.getElementById(id).textContent); } catch (e) { return padrao; } }
 let AUTO_CFG = {}, AUTO_REL = {}, AUTO_ANALISES = {}, CFG_PADRAO_LOG = '';
 const CFG_VERCEL = /\.vercel\.app$/.test(location.hostname);

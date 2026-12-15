@@ -12,10 +12,10 @@ import os
 import re
 
 # Onde a pagina busca os dados (branch "dados" do repositorio; a Vercel nao faz deploy dessa branch).
-DADOS_URL = 'https://raw.githubusercontent.com/TeskeHub33-blip/Painel-Suporte/dados/dados.json'
-CFG_URL = 'https://raw.githubusercontent.com/TeskeHub33-blip/Painel-Suporte/config/painel_config.json'
-REM_URL = 'https://raw.githubusercontent.com/TeskeHub33-blip/Painel-Suporte/config/indisponibilidade_removidos.json'
-ESC_URL = 'https://raw.githubusercontent.com/TeskeHub33-blip/Painel-Suporte/config/escala_manual.json'
+DADOS_URL = 'https://raw.githubusercontent.com/WellingtonTeske/Painel-Suporte/dados/dados.json'
+CFG_URL = 'https://raw.githubusercontent.com/WellingtonTeske/Painel-Suporte/config/painel_config.json'
+REM_URL = 'https://raw.githubusercontent.com/WellingtonTeske/Painel-Suporte/config/indisponibilidade_removidos.json'
+ESC_URL = 'https://raw.githubusercontent.com/WellingtonTeske/Painel-Suporte/config/escala_manual.json'
 
 # Tela de carregamento (caminhao da EmiteAi). Fica no INICIO da pagina para aparecer no primeiro quadro.
 # Aparece tambem nos recarregamentos automaticos, para as pessoas verem que a tela esta atualizando.
