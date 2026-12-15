@@ -6631,7 +6631,7 @@ function hdMudaTipo(t) { hdTipo = t; hdRender(); }
 }
 
 // ===== Aba Configuracao: automacao de chamados =====
-const CFG_REPO = 'TeskeHub33-blip/Painel-Suporte';
+const CFG_REPO = 'WellingtonTeske/Painel-Suporte';
 function cfgLeJson(id, padrao) { try { return JSON.parse(document.getElementById(id).textContent); } catch (e) { return padrao; } }
 let AUTO_CFG = {}, AUTO_REL = {}, AUTO_ANALISES = {}, CFG_PADRAO_LOG = '';
 const CFG_VERCEL = /\.vercel\.app$/.test(location.hostname);
@@ -7682,7 +7682,7 @@ setInterval(() => {
 
 <script>
 (function () {
-  var URL_DADOS = 'https://raw.githubusercontent.com/TeskeHub33-blip/Painel-Suporte/dados/dados.json';
+  var URL_DADOS = 'https://raw.githubusercontent.com/WellingtonTeske/Painel-Suporte/dados/dados.json';
   var aviso = document.getElementById('carregandoDados');
   var inicio = Date.now();
   var MIN_MS = 1400;   // deixa o caminhao andar um pouco
@@ -7716,7 +7716,7 @@ setInterval(() => {
   // Configuracao do painel (lista de clientes TMS Admin etc.): arquivo na branch "config" do GitHub. Se o que foi salvo neste
   // navegador for mais novo que o do GitHub (o GitHub guarda cache por ate 5 min), vale o do navegador. Falha = sem configuracao.
   function carregaCfg() {
-    return fetch('https://raw.githubusercontent.com/TeskeHub33-blip/Painel-Suporte/config/painel_config.json?t=' + Math.floor(Date.now() / 60000), { cache: 'no-store' })
+    return fetch('https://raw.githubusercontent.com/WellingtonTeske/Painel-Suporte/config/painel_config.json?t=' + Math.floor(Date.now() / 60000), { cache: 'no-store' })
       .then(function (r) { return r.ok ? r.json() : {}; })
       .catch(function () { return {}; })
       .then(function (remoto) {
@@ -7730,8 +7730,8 @@ setInterval(() => {
       fetch(URL_DADOS + '?t=' + Math.floor(Date.now() / 60000), { cache: 'no-store' })
         .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }),
       carregaCfg(),
-      fetch('https://raw.githubusercontent.com/TeskeHub33-blip/Painel-Suporte/config/indisponibilidade_removidos.json?t=' + Math.floor(Date.now() / 60000), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }),
-      fetch('https://raw.githubusercontent.com/TeskeHub33-blip/Painel-Suporte/config/escala_manual.json?t=' + Math.floor(Date.now() / 60000), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; })
+      fetch('https://raw.githubusercontent.com/WellingtonTeske/Painel-Suporte/config/indisponibilidade_removidos.json?t=' + Math.floor(Date.now() / 60000), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }),
+      fetch('https://raw.githubusercontent.com/WellingtonTeske/Painel-Suporte/config/escala_manual.json?t=' + Math.floor(Date.now() / 60000), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; })
     ])
       .then(function (res) { window.__CFG = res[1] || {}; window.__REM = res[2] || {}; window.__ESC = res[3] || {}; inicia(res[0]); })
       .catch(function (err) {
