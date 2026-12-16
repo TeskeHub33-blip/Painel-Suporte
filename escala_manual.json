@@ -1,78 +1,6 @@
 {
-  "salvo_em": "2026-12-15T09:22:05.164Z",
+  "salvo_em": "2026-12-16T23:27:23.622Z",
   "manual": {
-    "2026-12-01": {
-      "9": {
-        "3": "Vitor Andrade||"
-      },
-      "10": {
-        "0": "||",
-        "1": "Gustavo Linke|João Matoso|",
-        "2": "Vitor Andrade||",
-        "3": "Vitor Andrade||",
-        "4": "João Matoso|Alexander Junior|",
-        "6": "Monique Zeferino||",
-        "7": "Monique Zeferino||"
-      },
-      "11": {
-        "0": "Alexander Junior||",
-        "1": "Gustavo Linke|João Matoso|",
-        "2": "Vitor Andrade||",
-        "3": "Vitor Andrade||",
-        "4": "João Matoso|Alexander Junior|",
-        "5": "André Lorena||",
-        "6": "Monique Zeferino||",
-        "7": "Monique Zeferino||"
-      },
-      "12": {
-        "0": "Maria Paula||",
-        "1": "Gustavo Linke|João Matoso|",
-        "3": "Vitor Andrade||",
-        "4": "João Matoso|Alexander Junior|",
-        "6": "Monique Zeferino||",
-        "7": "Monique Zeferino||"
-      },
-      "13": {
-        "0": "Maria Paula||",
-        "1": "Gustavo Linke|João Matoso|",
-        "3": "Vitor Andrade||",
-        "4": "João Matoso|Alexander Junior|",
-        "6": "Monique Zeferino||",
-        "7": "Monique Zeferino||"
-      },
-      "14": {
-        "0": "Maria Paula||",
-        "1": "Gustavo Linke|João Matoso|",
-        "2": "Vitor Andrade||",
-        "3": "Vitor Andrade||",
-        "4": "Guilherme Meyer||",
-        "6": "Monique Zeferino||",
-        "7": "Monique Zeferino||"
-      },
-      "15": {
-        "0": "Guilherme Paredes||",
-        "3": "Vitor Andrade||",
-        "4": "João Matoso||",
-        "6": "Monique Zeferino||",
-        "7": "Monique Zeferino||"
-      },
-      "16": {
-        "0": "Guilherme Paredes||",
-        "3": "Vitor Andrade||",
-        "6": "Monique Zeferino||",
-        "7": "Monique Zeferino||"
-      },
-      "17": {
-        "3": "Vitor Andrade||",
-        "6": "Monique Zeferino||",
-        "7": "Monique Zeferino||"
-      },
-      "18": {
-        "3": "Vitor Andrade||",
-        "6": "Monique Zeferino||",
-        "7": "Monique Zeferino||"
-      }
-    },
     "2026-12-02": {
       "7": {
         "1": "Gustavo Linke||"
@@ -315,6 +243,11 @@
       },
       "14": {
         "0": "João Matoso||"
+      }
+    },
+    "2026-12-16": {
+      "3": {
+        "7": "TESTE||"
       }
     }
   }
