@@ -1246,7 +1246,20 @@ function incPico(re, minimo) {{
   return clientes.size >= minimo ? {{ ev: ev, clientes: clientes }} : null;
 }}
 const INC_P1 = incPico(INC_PICO_ESTREITO, INC_MIN_ESTREITO), INC_P2 = incPico(INC_PICO_AMPLO, INC_MIN_AMPLO);
-const INC_PICO_PROTOCOLOS = new Set([].concat(INC_P1 ? INC_P1.ev : [], INC_P2 ? INC_P2.ev : []).map(e => e.t.protocol));
+// Pico por TEMA: clientes diferentes com erro no mesmo servico na ultima hora (ex.: vale-pedagio com 'erro VPO', 'erro VLP',
+// '417 - VPR ... Sem Parar'), mesmo sem palavras de 'instabilidade'. Precisa do tema E de uma palavra de erro no mesmo chamado.
+const INC_ERRO = /erro|rejeit|falha|problema|nao consegu|nao gera|nao emit|nao funciona|segue dando|dando esse|fora do ar|travad|travou/;
+const INC_TEMAS = [
+  {{ nome: 'vale-pedágio', re: /vale\s*-?\s*pedagio|pedagio|\bvp[orl]\b|sem\s*parar|veloe|conectcar|move\s*mais|repom|ticket\s*log|ambipar/ }},
+  {{ nome: 'CIOT', re: /\bciot\b/ }},
+  {{ nome: 'SEFAZ/rejeição', re: /sefaz|rejeicao|rejeitad|rejeitou/ }},
+];
+const INC_MIN_TEMA = 3;
+const INC_PT = INC_TEMAS.map(tm => {{
+  const ev = INC_EVENTOS.filter(e => tm.re.test(e.txt) && INC_ERRO.test(e.txt)), clientes = new Set(ev.map(e => e.cli));
+  return clientes.size >= INC_MIN_TEMA ? {{ nome: tm.nome, ev: ev, clientes: clientes }} : null;
+}}).filter(Boolean);
+const INC_PICO_PROTOCOLOS = new Set([].concat(INC_P1 ? INC_P1.ev : [], INC_P2 ? INC_P2.ev : [], ...INC_PT.map(p => p.ev)).map(e => e.t.protocol));
 const INC_PICO_CLIENTES = new Set([].concat(INC_P1 ? Array.from(INC_P1.clientes) : [], INC_P2 ? Array.from(INC_P2.clientes) : []));
 TICKETS.forEach(t => {{
   const recente = t._created && (NOW - t._created) <= INC_R1_HORAS * 3600000;
@@ -2511,7 +2524,7 @@ function incChavesAtuais() {{
   return Array.from(set);
 }}
 function incDica(txt) {{ const d = document.getElementById('incSomDica'); if (d) d.textContent = txt; }}
-function incAtivo() {{ return INC_TESTE || incidenteGeral.length > 0 || !!INC_P1 || !!INC_P2; }}
+function incAtivo() {{ return INC_TESTE || incidenteGeral.length > 0 || !!INC_P1 || !!INC_P2 || INC_PT.length > 0; }}
 function incTentaSom(forcar) {{
   if (!incAtivo()) return;
   if (incMudo() && !forcar) {{ incDica('Som silenciado'); return; }}
@@ -2534,6 +2547,7 @@ function renderAlertaIncidente() {{
   const partes = [];
   if (INC_TESTE) partes.push('TESTE do alerta: nenhum incidente real foi detectado');
   if (INC_PICO_CLIENTES.size) partes.push(INC_PICO_CLIENTES.size + ' clientes diferentes abriram chamados de instabilidade/travamento na última hora');
+  INC_PT.forEach(p => partes.push(p.clientes.size + ' clientes diferentes com erro de ' + p.nome + ' na última hora'));
   const r1 = incidenteGeral.filter(t => t._incR1);
   if (r1.length) partes.push(r1.length + ' chamado(s) novo(s)/em atendimento citam sistema inoperante ou instabilidade');
   const html = '<span class="inc-tit">&#9888; ATENÇÃO: Possível instabilidade geral</span>'
