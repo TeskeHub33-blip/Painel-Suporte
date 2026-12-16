@@ -25,6 +25,11 @@ jobs:
       - name: Instalar dependencias
         run: pip install requests
 
+      # OCR dos prints dos chamados novos (alerta de incidente). Se a instalacao falhar, o painel segue so' com o texto.
+      - name: Instalar OCR (tesseract)
+        continue-on-error: true
+        run: sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-por
+
       # Estado do robo (cache dos chamados por mes etc.) mora na branch "dados", fora da main: assim a main so'
       # recebe commit quando o CODIGO muda e a Vercel nao faz deploy a cada rodada. Na primeira vez a branch ainda nao
       # tem esses arquivos e vale a copia que esta na main.
@@ -34,7 +39,7 @@ jobs:
           rm -rf /tmp/dadosrepo_in
           git clone -q --depth 1 --branch dados "https://github.com/${GITHUB_REPOSITORY}.git" /tmp/dadosrepo_in
           cd /tmp/dadosrepo_in
-          for f in created_raw_*.json chamados_abertos_mensal.json pesquisa_satisfacao.json sensedata_nps.json ultimo_comentario.json; do
+          for f in created_raw_*.json chamados_abertos_mensal.json pesquisa_satisfacao.json sensedata_nps.json ultimo_comentario.json prints_ocr.json; do
             [ -f "$f" ] && cp -f "$f" "$GITHUB_WORKSPACE/" && echo "restaurado $f"
           done
           true
@@ -60,6 +65,7 @@ jobs:
           ls -la dados.json
           rm -rf /tmp/dadosrepo && mkdir /tmp/dadosrepo
           cp dados.json created_raw_*.json chamados_abertos_mensal.json pesquisa_satisfacao.json sensedata_nps.json ultimo_comentario.json /tmp/dadosrepo/
+          [ -f prints_ocr.json ] && cp prints_ocr.json /tmp/dadosrepo/ || true
           echo '{"git":{"deploymentEnabled":{"dados":false}},"ignoreCommand":"exit 0"}' > /tmp/dadosrepo/vercel.json
           cd /tmp/dadosrepo
           git init -q -b dados

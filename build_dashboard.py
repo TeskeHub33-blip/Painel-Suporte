@@ -188,6 +188,8 @@ for t in raw_tickets:
         'protocol': t.get('protocol'),
         'subject': t.get('subject') or '',
         'description': redact_secrets(primeira_acao.get('description') or ''),
+        'temPrint': bool(t.get('temPrint')),
+        'printTexto': redact_secrets(t.get('printTexto') or '')[:600],
         'category': t.get('category'),
         'urgency': t.get('urgency'),
         'status': t.get('status'),
@@ -1236,7 +1238,7 @@ const INC_EVENTOS = (() => {{
     const c = t._created || parseDt(t.createdDate); if (!c) return;
     const ms = c.getTime(); if (ms < lim || ms > fim + 60000) return;
     if (vistos.has(t.protocol) || INC_REMOVIDOS.has(String(t.protocol))) return; vistos.add(t.protocol);
-    out.push({{ t: t, cli: t.clientOrg || '?', txt: incNorm((t.subject || '') + ' ' + String(t.description || '').slice(0, 400)) }});
+    out.push({{ t: t, cli: t.clientOrg || '?', txt: incNorm((t.subject || '') + ' ' + String(t.description || '').slice(0, 400) + ' ' + String(t.printTexto || '')) }});
   }};
   TICKETS.forEach(add); RESOLVED_MONTH_ALL.forEach(add);
   return out;
@@ -1263,7 +1265,7 @@ const INC_PICO_PROTOCOLOS = new Set([].concat(INC_P1 ? INC_P1.ev : [], INC_P2 ? 
 const INC_PICO_CLIENTES = new Set([].concat(INC_P1 ? Array.from(INC_P1.clientes) : [], INC_P2 ? Array.from(INC_P2.clientes) : []));
 TICKETS.forEach(t => {{
   const recente = t._created && (NOW - t._created) <= INC_R1_HORAS * 3600000;
-  t._incR1 = !!recente && !INC_REMOVIDOS.has(String(t.protocol)) && INC_FORTE.test(incNorm((t.subject || '') + ' ' + String(t.description || '').slice(0, 600)));
+  t._incR1 = !!recente && !INC_REMOVIDOS.has(String(t.protocol)) && INC_FORTE.test(incNorm((t.subject || '') + ' ' + String(t.description || '').slice(0, 600) + ' ' + String(t.printTexto || '')));
   t._incPico = INC_PICO_PROTOCOLOS.has(t.protocol);
 }});
 

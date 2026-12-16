@@ -4,8 +4,13 @@
 Le o token da variavel de ambiente MOVIDESK_TOKEN (nunca hardcoded), pra poder
 rodar tanto localmente quanto no GitHub Actions (via repository secret).
 """
+import html as _html
 import json
 import os
+import re
+import shutil
+import subprocess
+import tempfile
 import time
 from datetime import datetime, timedelta
 
@@ -427,6 +432,92 @@ def fetch_interacoes_cliente_por_id(ids, chunk_size=20):
     return out
 
 
+PRINT_URL_RE = re.compile(r'https://s3\.amazonaws\.com/movidesk-files/[^"\'\s<>]+')
+PRINT_JANELA_H = 12          # so' chamados criados nas ultimas 12 h (os novos, onde o alerta de incidente importa)
+PRINT_MAX_POR_CHAMADO = 4
+PRINT_MIN_BYTES = 3000       # logos de assinatura de e-mail sao menores que isso
+PRINT_MAX_BYTES = 6 * 1024 * 1024
+
+
+def ler_texto_da_imagem(caminho):
+    """OCR com o tesseract do sistema (instalado no GitHub Actions). Sem o programa, devolve '' e o painel segue so' com o texto."""
+    exe = shutil.which("tesseract")
+    if not exe:
+        return ""
+    for lang in ("por+eng", "eng"):
+        try:
+            r = subprocess.run([exe, caminho, "stdout", "-l", lang, "--psm", "6"], capture_output=True, text=True, timeout=60)
+            if r.returncode == 0:
+                return " ".join(r.stdout.split())
+        except (subprocess.TimeoutExpired, OSError):
+            return ""
+    return ""
+
+
+def anexar_texto_dos_prints(open_tickets):
+    """Chamados NOVOS: se o corpo tem print (imagem colada, link assinado do S3 do Movidesk), baixa a imagem, le o texto
+    (OCR) e guarda em t['printTexto'] — o painel junta isso ao texto do chamado nas regras de incidente. Sem print, nada
+    muda (so' o texto). Cache por chamado em prints_ocr.json (nao le o mesmo chamado duas vezes). Falha nunca derruba o painel."""
+    cache_path = os.path.join(BASE_DIR, "prints_ocr.json")
+    try:
+        with open(cache_path, encoding="utf-8") as f:
+            cache = json.load(f)
+    except (FileNotFoundError, ValueError):
+        cache = {}
+    limite = datetime.utcnow() - timedelta(hours=PRINT_JANELA_H)
+
+    def criado(t):
+        try:
+            return datetime.strptime((t.get("createdDate") or "")[:19], "%Y-%m-%dT%H:%M:%S")
+        except ValueError:
+            return None
+    novos = [t for t in open_tickets if (criado(t) or datetime.min) >= limite]
+    pendentes = [t['id'] for t in novos if str(t['id']) not in cache]
+    CHUNK = 20
+    for i in range(0, len(pendentes), CHUNK):
+        lote = pendentes[i:i + CHUNK]
+        pagina = fetch({"$select": "id", "$expand": "actions($select=htmlDescription,type;$top=1)",
+                        "$filter": " or ".join(f"id eq {tid}" for tid in lote), "$top": CHUNK})
+        for r in pagina:
+            html = ((r.get("actions") or [{}])[0].get("htmlDescription")) or ""
+            urls = []
+            for u in PRINT_URL_RE.findall(html):
+                u = _html.unescape(u)
+                if u not in urls:
+                    urls.append(u)
+            textos = []
+            with tempfile.TemporaryDirectory() as tmp:
+                for n, u in enumerate(urls[:PRINT_MAX_POR_CHAMADO]):
+                    try:
+                        resp = requests.get(u, timeout=30)
+                        if resp.status_code != 200 or not (PRINT_MIN_BYTES <= len(resp.content) <= PRINT_MAX_BYTES):
+                            continue
+                        if not (resp.headers.get("Content-Type") or "").startswith("image/"):
+                            continue
+                        arq = os.path.join(tmp, f"p{n}")
+                        with open(arq, "wb") as f:
+                            f.write(resp.content)
+                        txt = ler_texto_da_imagem(arq)
+                        if txt:
+                            textos.append(txt)
+                    except requests.exceptions.RequestException:
+                        continue
+            cache[str(r['id'])] = {"imagens": len(urls), "texto": " | ".join(textos)[:600]}
+    ids_abertos = {str(t['id']) for t in open_tickets}
+    cache = {k: v for k, v in cache.items() if k in ids_abertos}
+    with open(cache_path, "w", encoding="utf-8") as f:
+        json.dump(cache, f, ensure_ascii=False)
+    com_print = 0
+    for t in novos:
+        c = cache.get(str(t['id']))
+        if c and c.get("imagens"):
+            t['temPrint'] = True
+            t['printTexto'] = c.get("texto") or ""
+            com_print += 1
+    print(f"[info] prints: {len(novos)} chamados novos, {len(pendentes)} lidos agora, {com_print} com print "
+          f"({sum(1 for t in novos if t.get('printTexto'))} com texto lido)", flush=True)
+
+
 def main():
     now_utc = datetime.utcnow()
     today_str = now_utc.strftime("%Y-%m-%d")
@@ -520,6 +611,11 @@ def main():
                       if any(cf.get('customFieldId') == 248215 and cf.get('items') for cf in v))
     print(f"[info] customFieldValues buscado em lotes por id: {com_motivo} chamados com "
           f"Motivo de Priorizacao marcado", flush=True)
+    # Prints dos chamados novos (OCR) para o alerta de incidente. Falha aqui nunca derruba o painel.
+    try:
+        anexar_texto_dos_prints(open_tickets)
+    except Exception as exc:  # noqa: BLE001
+        print(f"[aviso] leitura dos prints falhou ({exc}) — alerta segue so' com o texto dos chamados", flush=True)
     # Interacoes com o cliente (card 'Realizar reuniao com cliente'). Falha aqui nunca derruba o painel.
     try:
         em_atend = [t['id'] for t in open_tickets if t.get('status') in ('Em atendimento', 'Em atendimento - N2')]
