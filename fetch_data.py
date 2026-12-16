@@ -471,7 +471,10 @@ def anexar_texto_dos_prints(open_tickets):
             return datetime.strptime((t.get("createdDate") or "")[:19], "%Y-%m-%dT%H:%M:%S")
         except ValueError:
             return None
-    novos = [t for t in open_tickets if (criado(t) or datetime.min) >= limite]
+    # so' chamados em Novo ou Em atendimento (nao le print de chamado aguardando cliente, pausado etc.)
+    novos = [t for t in open_tickets
+             if (t.get("status") or "").startswith(("Novo", "Em atendimento"))
+             and (criado(t) or datetime.min) >= limite]
     pendentes = [t['id'] for t in novos if str(t['id']) not in cache]
     CHUNK = 20
     for i in range(0, len(pendentes), CHUNK):
