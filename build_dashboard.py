@@ -1020,7 +1020,18 @@ const TICKETS_TODOS = {DATA_REF['tickets']};
 const TICKETS = TICKETS_TODOS.filter(t => !TMS.foraAbertos(t.clientOrg));
 // Emissoes mensais (planilha de faturamento -> emissoes_mensal.json, via build_emissoes.py) e chamados
 // ABERTOS por mes (Suporte, sem Cancelados — chamados_abertos_mensal.json, mantido pelo fetch_data.py).
-const EMISSOES = {DATA_REF['emissoes']};
+let EMISSOES = {DATA_REF['emissoes']};
+// Na Vercel, as emissoes vem da rotina diaria de faturamento (/api/emissoes); o arquivo estatico vira so' o plano B.
+let _emissoesVivas = false;
+function carregaEmissoesVivas() {{
+  if (_emissoesVivas || !/\.vercel\.app$/.test(location.hostname)) return;
+  fetch('/api/emissoes').then(r => r.ok ? r.json() : null).then(j => {{
+    if (!j || !j.meses || !Object.keys(j.meses).length) return;
+    _emissoesVivas = true;
+    EMISSOES = j;
+    if (typeof renderEmissoes === 'function') renderEmissoes();
+  }}).catch(() => {{}});
+}}
 const CHAMADOS_ABERTOS = (function () {{
   const base = {DATA_REF['chamados_abertos']};
   if (!TMS.histOn) return base;
@@ -4253,6 +4264,7 @@ function initReuniaoMensal() {{
   renderGrafFel();
   renderMelhorar();
   renderEmissoes();
+  carregaEmissoesVivas();
 }}
 // Sessao ja desbloqueada (ex.: recarga automatica da pagina): o gate some, mas a tabela precisa ser montada.
 if (sessionStorage.getItem('reuniaoMensalUnlocked') === '1') initReuniaoMensal();
