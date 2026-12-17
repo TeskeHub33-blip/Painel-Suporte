@@ -854,7 +854,7 @@ html[data-tema="dark"] .panel table tbody tr:hover td { background: rgba(255,255
 .hf-edge.pendente, .hf-seta.pendente { opacity: .18; }
 .hf-edge.on.pendente, .hf-seta.on.pendente { opacity: .55; }
 
-/* ===== HOMOLOGACAO v13: Historico, abertos e fechados por dia ===== */
+/* ===== HOMOLOGACAO v13: Historico, abertos e resolvidos por dia ===== */
 #histDiario .hd-grafico { margin-top: 14px; }
 #histDiario .hd-grafico svg { width: 100%; height: auto; display: block; }
 #histDiario .hd-det { margin-top: 12px; }
@@ -1150,7 +1150,7 @@ html.tv #tabLive #gridChatsLive { flex: 1 1 auto; }
     <div class="kpi-row" id="kpiRowHistBugMedia" style="grid-template-columns: repeat(3, 1fr);"></div>
     <div class="panel-sub" style="margin: 12px 0 4px 2px; text-transform: uppercase; letter-spacing: 0.4px; color: var(--text-dim); font-weight: 700;">Ciclo de vida do Bug — urgencia Alta</div>
     <div class="kpi-row" id="kpiRowHistBugAlta" style="grid-template-columns: repeat(3, 1fr);"></div>
-    <div class="panel" id="histDiario" style="margin-top: 18px;"><div class="hd-topo"><div><h2>Chamados abertos e fechados por dia</h2><div class="panel-sub">Abertos = chamados criados no dia. Fechados = chamados resolvidos no dia. Time Suporte, sem cancelados, e segue o filtro de cliente desta aba. Saldo positivo significa que a fila cresceu naquele dia.</div></div><div style="display:flex; gap:10px; align-items:center;"><span class="seg-toggle" id="hdTipoToggle" role="group" aria-label="Tipo de gráfico"><button type="button" class="active" data-t="linhas" onclick="hdMudaTipo('linhas')">Linhas</button><button type="button" data-t="barras" onclick="hdMudaTipo('barras')">Barras</button></span><select id="hdPeriodo" class="itil-select" title="Período" style="max-width:200px; font-size:12px; padding:4px 8px;"></select></div></div><div id="hdCorpo"></div></div>
+    <div class="panel" id="histDiario" style="margin-top: 18px;"><div class="hd-topo"><div><h2>Chamados abertos e resolvidos por dia</h2><div class="panel-sub">Abertos = chamados criados no dia. Resolvidos = chamados que passaram para Resolvido no dia (fechamento automático sem resolução não conta). Time Suporte, sem cancelados, e segue o filtro de cliente desta aba. Saldo positivo significa que a fila cresceu naquele dia.</div></div><div style="display:flex; gap:10px; align-items:center;"><span class="seg-toggle" id="hdTipoToggle" role="group" aria-label="Tipo de gráfico"><button type="button" class="active" data-t="linhas" onclick="hdMudaTipo('linhas')">Linhas</button><button type="button" data-t="barras" onclick="hdMudaTipo('barras')">Barras</button></span><select id="hdPeriodo" class="itil-select" title="Período" style="max-width:200px; font-size:12px; padding:4px 8px;"></select></div></div><div id="hdCorpo"></div></div>
     <div class="grid" id="gridHist" style="grid-template-columns: 1fr 1fr; margin-top: 18px;"></div>
   </div>
 
@@ -1219,7 +1219,7 @@ html.tv #tabLive #gridChatsLive { flex: 1 1 auto; }
       <div class="kpi-row" id="kpiReuniaoMensalMeta" style="grid-template-columns: repeat(1, 1fr);"></div>
       <div class="kpi-row" id="kpiReuniaoMensalSla" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin-top:-4px;"></div>
       <div class="panel" style="margin-top: 18px;">
-        <h2>Chamados fechados por categoria (por mes)
+        <h2>Chamados resolvidos por categoria (por mes)
           <span class="seg-toggle" id="reuniaoMensalModoToggle" role="group" aria-label="Exibir categorias como">
             <button type="button" class="active" data-modo="qtd" onclick="setReuniaoMensalModo('qtd')">Quantidade</button>
             <button type="button" data-modo="sla" onclick="setReuniaoMensalModo('sla')">% SLA</button>
@@ -2650,7 +2650,7 @@ function calcularMetaAutomatica(colaborador, indicador, mesKey) {
     const reabertos = todos.filter(r => r.reopenedIn).length;
     const pct = reabertos / todos.length * 100;
     const v = pct <= cfg.alvoPct ? 1 : cfg.alvoPct / pct;
-    return { v, txt: pct.toFixed(1).replace('.', ',') + '%', j: `Automatico: ${reabertos} de ${todos.length} chamados fechados foram reabertos (${pct.toFixed(1).replace('.', ',')}%) — meta: no maximo ${cfg.alvoPct}%`, automatico: true };
+    return { v, txt: pct.toFixed(1).replace('.', ',') + '%', j: `Automatico: ${reabertos} de ${todos.length} chamados resolvidos foram reabertos (${pct.toFixed(1).replace('.', ',')}%) — meta: no maximo ${cfg.alvoPct}%`, automatico: true };
   }
   if (cfg.apenasMesAtual && offset !== '0') return null; // depende de statusHistories, so' existe no mes corrente
   const todos = doColab();
@@ -4366,7 +4366,7 @@ function initReuniaoMensal() {
   // KPIs de SLA mensal (um por mes, mais recente primeiro)
   const linhasParaKpi = linhas.slice().reverse();
   document.getElementById('kpiReuniaoMensalSla').innerHTML = linhasParaKpi.map(l =>
-    kpiTileStatic(l.pctSla !== null && l.pctSla < 70 ? 'danger' : 'ok', `${l.pctSla}%`, `SLA no prazo — ${l.label}`, `${l.total} chamados fechados no mes`)
+    kpiTileStatic(l.pctSla !== null && l.pctSla < 70 ? 'danger' : 'ok', `${l.pctSla}%`, `SLA no prazo — ${l.label}`, `${l.total} chamados resolvidos no mes`)
   ).join('');
 
   // Tabela de categorias por mes (mesmo layout da planilha de reuniao)
@@ -4433,15 +4433,15 @@ function initReuniaoMensal() {
   // INDEVIDAMENTE pelo Azure (mesma regra dos demais indicadores) — so' conta reabertura de cliente/agente.
   const celulaReaberturas = (pct, reabertos, total, mesKey) => tdClick(`openModalReuniaoMensalReaberturas(${jsStr(mesKey)})`,
     pct !== null ? pct.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%' : '-', '',
-    `${reabertos} de ${total} chamados fechados foram reabertos (desconsidera reaberturas indevidas do Azure) — clique para ver os chamados`);
+    `${reabertos} de ${total} chamados resolvidos foram reabertos (desconsidera reaberturas indevidas do Azure) — clique para ver os chamados`);
   // Satisfacao = NPS do Sensedata pelo mes da pesquisa (promotores 9-10 menos detratores 0-6). Faixas
   // classicas do NPS: >= 50 verde, 0 a 49 amarelo, negativo vermelho. Mes sem pesquisa mostra '–'.
   // Satisfacao do chamado (pesquisa nativa do Movidesk): % de respostas positivas (satisfeito / faces 4-5 /
   // NPS 9-10 / sim) entre os chamados fechados do periodo que foram avaliados. Verde >= 85, amarelo >= 70.
   const celulaPesquisa = (pq, mesKey) => {
-    if (!pq || !pq.n) return tdClick('void(0)', '–', ' cursor:default; color:var(--text3);', `Nenhum dos ${pq ? pq.total : 0} chamados fechados teve resposta na pesquisa de satisfacao`);
+    if (!pq || !pq.n) return tdClick('void(0)', '–', ' cursor:default; color:var(--text3);', `Nenhum dos ${pq ? pq.total : 0} chamados resolvidos teve resposta na pesquisa de satisfacao`);
     const cor = pq.pct >= 85 ? 'var(--ok)' : (pq.pct >= 70 ? 'var(--warn)' : 'var(--danger)');
-    const tip = `${pq.positivas} respostas positivas de ${pq.n} (${pq.n} de ${pq.total} chamados fechados avaliados = ${pq.taxa.toFixed(1).replace('.', ',')}% de taxa de resposta) — clique para ver os chamados`;
+    const tip = `${pq.positivas} respostas positivas de ${pq.n} (${pq.n} de ${pq.total} chamados resolvidos avaliados = ${pq.taxa.toFixed(1).replace('.', ',')}% de taxa de resposta) — clique para ver os chamados`;
     return tdClick(`openModalReuniaoMensalPesquisa(${jsStr(mesKey)})`, `${Math.round(pq.pct)}% <span style="font-weight:400; color:var(--text3); font-size:11px;">(${pq.n})</span>`, ` font-weight:700; color:${cor};`, tip);
   };
   const celulaNps = (nps) => {
@@ -4454,7 +4454,7 @@ function initReuniaoMensal() {
   // daquela categoria no mes (vermelho abaixo de 70%, mesmo limite do KPI de SLA do painel).
   const celulaCategoria = (qtd, sla, tempo, pesq, onclickExpr, metaF) => {
     if (reuniaoMensalModo === 'felicidade') {
-      if (!pesq || !pesq.n) return tdClick(onclickExpr, '–', ' color:var(--text3);', `Nenhum dos ${qtd} chamados fechados teve resposta na pesquisa de satisfacao — clique para ver os chamados`);
+      if (!pesq || !pesq.n) return tdClick(onclickExpr, '–', ' color:var(--text3);', `Nenhum dos ${qtd} chamados resolvidos teve resposta na pesquisa de satisfacao — clique para ver os chamados`);
       const falta = felNecessarias(pesq.positivas, pesq.n);
       const cor = pesq.pct >= FEL_META ? 'var(--ok)' : (pesq.pct >= 85 ? 'var(--warn)' : 'var(--danger)');
       const sub = falta === 0 ? '✓ meta' : `+${falta} p/ meta`;
@@ -4472,23 +4472,23 @@ function initReuniaoMensal() {
     }
     if (reuniaoMensalModo === 'satisfacao') {
       // % de respostas positivas da pesquisa de satisfacao (Movidesk) entre os chamados da categoria que foram avaliados
-      if (!pesq || !pesq.n) return tdClick(onclickExpr, '–', ' color:var(--text3);', `Nenhum dos ${qtd} chamados fechados teve resposta na pesquisa de satisfacao — clique para ver os chamados`);
+      if (!pesq || !pesq.n) return tdClick(onclickExpr, '–', ' color:var(--text3);', `Nenhum dos ${qtd} chamados resolvidos teve resposta na pesquisa de satisfacao — clique para ver os chamados`);
       const cor = pesq.pct >= 85 ? 'var(--ok)' : (pesq.pct >= 70 ? 'var(--warn)' : 'var(--danger)');
-      const tip = `${pesq.positivas} respostas positivas de ${pesq.n} avaliadas (${qtd} chamados fechados, ${pesq.taxa.toFixed(1).replace('.', ',')}% de taxa de resposta) — clique para ver os chamados`;
+      const tip = `${pesq.positivas} respostas positivas de ${pesq.n} avaliadas (${qtd} chamados resolvidos, ${pesq.taxa.toFixed(1).replace('.', ',')}% de taxa de resposta) — clique para ver os chamados`;
       return tdClick(onclickExpr, `${Math.round(pesq.pct)}% <span style="font-weight:400; color:var(--text3); font-size:11px;">(${pesq.n})</span>`, ` font-weight:700; color:${cor};`, tip);
     }
     if (reuniaoMensalModo === 'tempo') {
       const tip = tempo.n
         ? `Tempo medio de atendimento (criacao ate resolucao) de ${tempo.n} chamado(s) — clique para ver os chamados`
-        : `Sem chamados fechados (${qtd}) — clique para ver os chamados`;
+        : `Sem chamados resolvidos (${qtd}) — clique para ver os chamados`;
       return tdClick(onclickExpr, tempo.mttrH !== null ? fmtH(tempo.mttrH) : '–', '', tip);
     }
     if (reuniaoMensalModo !== 'sla') return tdClick(onclickExpr, qtd);
     const txt = sla.pct !== null ? sla.pct + '%' : '–';
     const cor = sla.pct !== null && sla.pct < 70 ? ' color:var(--danger); font-weight:700;' : '';
     const tip = sla.comSla
-      ? `${sla.noPrazo} de ${sla.comSla} chamados com SLA no prazo (${qtd} fechados) — clique para ver os chamados`
-      : `Sem chamados com SLA definido (${qtd} fechados) — clique para ver os chamados`;
+      ? `${sla.noPrazo} de ${sla.comSla} chamados com SLA no prazo (${qtd} resolvidos) — clique para ver os chamados`
+      : `Sem chamados com SLA definido (${qtd} resolvidos) — clique para ver os chamados`;
     return tdClick(onclickExpr, txt, cor, tip);
   };
   function renderTabela() {
@@ -4541,8 +4541,8 @@ function initReuniaoMensal() {
     : reuniaoMensalModo === 'felicidade'
     ? "Todos os meses desde jan/2026 — time Suporte · felicidade = % de respostas positivas na pesquisa de satisfacao (meta 95%). Abaixo do %: quantas respostas positivas a mais faltam para chegar na meta e positivas/respostas; depois, tempo e SLA: hoje · media dos chamados em que o cliente ficou feliz, e o valor necessario para 95% (calculado com a media dos meses >= 95% e dos meses < 95% da categoria)"
     : reuniaoMensalModo === 'tempo'
-    ? "Todos os meses desde jan/2026 — time Suporte · colunas de categoria em tempo medio de atendimento (criacao ate resolucao; '–' = nenhum chamado fechado)"
-    : 'Todos os meses desde jan/2026 — time Suporte · colunas de categoria em quantidade de chamados fechados';
+    ? "Todos os meses desde jan/2026 — time Suporte · colunas de categoria em tempo medio de atendimento (criacao ate resolucao; '–' = nenhum chamado resolvido)"
+    : 'Todos os meses desde jan/2026 — time Suporte · colunas de categoria em quantidade de chamados resolvidos';
   }
   window._renderTabelaReuniaoMensal = renderTabela;
   function renderGrafFel() {
@@ -4683,7 +4683,7 @@ function initReuniaoMensal() {
         <td style="font-size:12.5px;">${x.acoes.length ? x.acoes.map(a => esc(a)).join('<br>') : '<span style="color:var(--ok);">✓ dentro do necessário</span>'}</td>
       </tr>`;
     }).join('');
-    document.getElementById('tabelaMelhorar').innerHTML = `<table><thead><tr><th>Categoria (chamados fechados)</th><th>😊 Felicidade</th><th>SLA atual → necessário</th><th>⏱ Tempo atual → necessário</th><th style="text-align:left;">O que melhorar para o mês ficar melhor</th></tr></thead>
+    document.getElementById('tabelaMelhorar').innerHTML = `<table><thead><tr><th>Categoria (chamados resolvidos)</th><th>😊 Felicidade</th><th>SLA atual → necessário</th><th>⏱ Tempo atual → necessário</th><th style="text-align:left;">O que melhorar para o mês ficar melhor</th></tr></thead>
       <tbody>${corpo || '<tr><td colspan="5" style="color:var(--ok);">Nenhuma categoria abaixo do necessário nos indicadores marcados. 🎉</td></tr>'}</tbody></table>`;
     document.getElementById('melSub').textContent = `${l.label} — ${itens.filter(x => x.abaixo).length} categoria(s) abaixo do necessário nos indicadores marcados. Tempo e SLA necessários são estimados pelo histórico do ano (ver o gráfico acima); clique no nome para ver os chamados.`;
   }
@@ -6586,16 +6586,16 @@ function hfbAlcancadas(t) {
   try { renderFluxoAgregado(); } catch (e) {}
 }
 
-// ===== HOMOLOGACAO v13: Historico, abertos e fechados por dia =====
+// ===== HOMOLOGACAO v13: Historico, abertos e resolvidos por dia =====
 function hdDia(iso) { const d = parseDt(iso); return d ? brasiliaDateStr(d) : null; }
 function hdDados() {
   const cli = (document.getElementById('selClienteHistorico') || {}).value || '';
   const ok = r => r && r.ownerTeam === 'Suporte' && r.status !== 'Cancelado' && (!cli || r.clientOrg === cli);
-  const criados = {}, fechados = {}, vistosCri = new Set();
+  const criados = {}, resolvidos = {}, vistosCri = new Set();
   const contaCriado = r => { const k = String(r.protocol || r.id); if (vistosCri.has(k)) return; vistosCri.add(k); const d = hdDia(r.createdDate); if (d) criados[d] = (criados[d] || 0) + 1; };
-  Object.keys(RESOLVED_MONTHS).forEach(m => (RESOLVED_MONTHS[m] || []).forEach(r => { if (!ok(r)) return; contaCriado(r); const d = hdDia(r.resolvedIn); if (d) fechados[d] = (fechados[d] || 0) + 1; }));
+  Object.keys(RESOLVED_MONTHS).forEach(m => (RESOLVED_MONTHS[m] || []).forEach(r => { if (!ok(r)) return; contaCriado(r); const d = hdDia(r.resolvidoEm || r.resolvedIn); if (d) resolvidos[d] = (resolvidos[d] || 0) + 1; }));
   TICKETS.forEach(t => { if (ok(t)) contaCriado(t); });
-  return {criados, fechados, cli};
+  return {criados, resolvidos, cli};
 }
 function hdDias(periodo) {
   const hoje = brasiliaDateStr(NOW), [ay, am, ad] = hoje.split('-').map(Number), out = [];
@@ -6617,30 +6617,30 @@ function hdLinhas(info) {
   g += `<polygon points="${X(0).toFixed(1)},${Y(0)} ${pts('a')} ${X(n - 1).toFixed(1)},${Y(0)}" style="fill:var(--pink)" opacity=".13"/>`;
   g += `<polyline points="${pts('a')}" fill="none" style="stroke:var(--pink)" stroke-width="2.4" stroke-linejoin="round"/><polyline points="${pts('f')}" fill="none" style="stroke:var(--navy)" stroke-width="2.4" stroke-linejoin="round"/>`;
   info.forEach((x, i) => {
-    g += `<circle cx="${X(i).toFixed(1)}" cy="${Y(x.a).toFixed(1)}" r="3.4" style="fill:var(--pink)"><title>${x.dd}/${x.m} · abertos: ${x.a}</title></circle><circle cx="${X(i).toFixed(1)}" cy="${Y(x.f).toFixed(1)}" r="3.4" style="fill:var(--navy)"><title>${x.dd}/${x.m} · fechados: ${x.f}</title></circle>`;
+    g += `<circle cx="${X(i).toFixed(1)}" cy="${Y(x.a).toFixed(1)}" r="3.4" style="fill:var(--pink)"><title>${x.dd}/${x.m} · abertos: ${x.a}</title></circle><circle cx="${X(i).toFixed(1)}" cy="${Y(x.f).toFixed(1)}" r="3.4" style="fill:var(--navy)"><title>${x.dd}/${x.m} · resolvidos: ${x.f}</title></circle>`;
     if (n <= 16 || i % 2 === 0 || i === n - 1) g += `<text class="eixo" x="${X(i).toFixed(1)}" y="${H - 24}" text-anchor="middle">${x.dd}</text><text class="eixo" x="${X(i).toFixed(1)}" y="${H - 10}" text-anchor="middle" style="font-weight:600">${x.ini}</text>`;
   });
-  return `<div class="hml-leg"><span><i style="background:var(--pink)"></i>Abertos</span><span><i style="background:var(--navy)"></i>Fechados</span><span style="color:var(--text3);">Fins de semana em cinza</span></div><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Chamados abertos e fechados por dia">${g}</svg>`;
+  return `<div class="hml-leg"><span><i style="background:var(--pink)"></i>Abertos</span><span><i style="background:var(--navy)"></i>Resolvidos</span><span style="color:var(--text3);">Fins de semana em cinza</span></div><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Chamados abertos e resolvidos por dia">${g}</svg>`;
 }
 function hdRender() {
   const box = document.getElementById('hdCorpo'); if (!box) return;
   const sel = document.getElementById('hdPeriodo'), periodo = sel ? sel.value : 'ult30';
-  const {criados, fechados} = hdDados(), dias = hdDias(periodo);
+  const {criados, resolvidos} = hdDados(), dias = hdDias(periodo);
   const SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'], INI = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
-  const info = dias.map(d => { const [y, m, dd] = d.split('-').map(Number), dow = new Date(Date.UTC(y, m - 1, dd)).getUTCDay(); return {d, dd: String(dd).padStart(2, '0'), m: String(m).padStart(2, '0'), dow, ini: INI[dow], a: criados[d] || 0, f: fechados[d] || 0}; });
+  const info = dias.map(d => { const [y, m, dd] = d.split('-').map(Number), dow = new Date(Date.UTC(y, m - 1, dd)).getUTCDay(); return {d, dd: String(dd).padStart(2, '0'), m: String(m).padStart(2, '0'), dow, ini: INI[dow], a: criados[d] || 0, f: resolvidos[d] || 0}; });
   const totA = info.reduce((s, x) => s + x.a, 0), totF = info.reduce((s, x) => s + x.f, 0);
   const uteis = info.filter(x => x.dow !== 0 && x.dow !== 6).length || 1;
   const kpis = `<div class="kpi-row" style="grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));">
-    ${gmKpi(totA, 'Abertos no período', '')}${gmKpi(totF, 'Fechados no período', '')}
-    ${gmKpi((totA - totF > 0 ? '+' : '') + (totA - totF), 'Saldo (abertos − fechados)', totA - totF > 0 ? 'warn' : '')}
-    ${gmKpi((totA / uteis).toFixed(1).replace('.', ','), 'Abertos por dia útil', '')}${gmKpi((totF / uteis).toFixed(1).replace('.', ','), 'Fechados por dia útil', '')}</div>`;
+    ${gmKpi(totA, 'Abertos no período', '')}${gmKpi(totF, 'Resolvidos no período', '')}
+    ${gmKpi((totA - totF > 0 ? '+' : '') + (totA - totF), 'Saldo (abertos − resolvidos)', totA - totF > 0 ? 'warn' : '')}
+    ${gmKpi((totA / uteis).toFixed(1).replace('.', ','), 'Abertos por dia útil', '')}${gmKpi((totF / uteis).toFixed(1).replace('.', ','), 'Resolvidos por dia útil', '')}</div>`;
   const grafico = hdTipo === 'barras' && typeof hmlBarras === 'function'
-    ? hmlBarras(info.map(x => x.dd), [{nome: 'Abertos', cor: 'var(--pink)', v: info.map(x => x.a)}, {nome: 'Fechados', cor: 'var(--navy)', v: info.map(x => x.f)}], info.map(x => x.ini))
+    ? hmlBarras(info.map(x => x.dd), [{nome: 'Abertos', cor: 'var(--pink)', v: info.map(x => x.a)}, {nome: 'Resolvidos', cor: 'var(--navy)', v: info.map(x => x.f)}], info.map(x => x.ini))
     : hdLinhas(info);
   const linhas = info.slice().reverse().map(x => { const s = x.a - x.f; return `<tr class="${x.dow === 0 || x.dow === 6 ? 'hd-fim' : ''}"><td>${x.dd}/${x.m} <small style="color:var(--text3);">${SEM[x.dow]}</small></td><td class="num">${x.a}</td><td class="num">${x.f}</td><td class="num ${s > 0 ? 'hd-pos' : s < 0 ? 'hd-neg' : ''}">${s > 0 ? '+' : ''}${s}</td></tr>`; }).join('');
   const tg = document.getElementById('hdTipoToggle'); if (tg) tg.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.t === hdTipo));
   box.innerHTML = `${kpis}<div class="hml-graf hd-grafico">${grafico}</div>
-    <details class="hd-det"><summary>Ver tabela por dia</summary><div class="hd-tabela"><table><thead><tr><th>Dia</th><th class="num">Abertos</th><th class="num">Fechados</th><th class="num">Saldo</th></tr></thead><tbody>${linhas}
+    <details class="hd-det"><summary>Ver tabela por dia</summary><div class="hd-tabela"><table><thead><tr><th>Dia</th><th class="num">Abertos</th><th class="num">Resolvidos</th><th class="num">Saldo</th></tr></thead><tbody>${linhas}
       <tr class="hd-total"><td>Total</td><td class="num">${totA}</td><td class="num">${totF}</td><td class="num">${totA - totF > 0 ? '+' : ''}${totA - totF}</td></tr></tbody></table></div></details>`;
 }
 function hdMudaTipo(t) { hdTipo = t; hdRender(); }
