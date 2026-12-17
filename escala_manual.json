@@ -1,81 +1,6 @@
 {
-  "salvo_em": "2026-12-16T23:37:07.505Z",
+  "salvo_em": "2026-12-17T09:25:28.358Z",
   "manual": {
-    "2026-12-02": {
-      "7": {
-        "1": "Gustavo Linke||"
-      },
-      "8": {
-        "1": "Gustavo Linke||"
-      },
-      "9": {
-        "0": "João Matoso||",
-        "1": "Gustavo Linke|João Matoso|",
-        "2": "Maria Paula|João Matoso|",
-        "3": "Maria Paula||",
-        "4": "Maria Paula||",
-        "5": "Vitor Hugo||",
-        "6": "Gabriel Müller||"
-      },
-      "10": {
-        "0": "João Matoso||",
-        "1": "Gustavo Linke||",
-        "4": "Alexander Junior||"
-      },
-      "11": {
-        "0": "João Matoso||",
-        "1": "Gustavo Linke|João Matoso|",
-        "2": "João Matoso||",
-        "4": "Alexander Junior|João Matoso|",
-        "5": "André Lorena|Vitor Hugo|",
-        "6": "Gabriel Müller||",
-        "7": "Gabriel Müller||"
-      },
-      "12": {
-        "0": "João Matoso||",
-        "1": "Gustavo Linke|João Matoso|",
-        "2": "Vitor Andrade|João Matoso|",
-        "4": "Alexander Junior||",
-        "5": "André Lorena|Vitor Hugo|",
-        "6": "Gabriel Müller||",
-        "7": "Gabriel Müller||"
-      },
-      "13": {
-        "0": "João Matoso||",
-        "1": "Gustavo Linke|João Matoso|",
-        "2": "Vitor Andrade|João Matoso|",
-        "3": "Vitor Andrade||",
-        "5": "André Lorena|Vitor Hugo|",
-        "6": "Gabriel Müller||",
-        "7": "Gabriel Müller||"
-      },
-      "14": {
-        "0": "João Matoso||",
-        "1": "Gustavo Linke|João Matoso|",
-        "2": "Vitor Andrade|João Matoso|",
-        "4": "Alexander Junior|João Matoso|"
-      },
-      "15": {
-        "1": "Gustavo Linke||",
-        "2": "Vitor Andrade|João Matoso|"
-      },
-      "16": {
-        "0": "Guilherme Paredes||",
-        "1": "Laura Alice||",
-        "2": "Vitor Andrade|João Matoso|",
-        "3": "Vitor Andrade||",
-        "4": "Alexander Junior||",
-        "5": "André Lorena||"
-      },
-      "17": {
-        "0": "Guilherme Paredes||",
-        "2": "Vitor Andrade|João Matoso|"
-      },
-      "18": {
-        "0": "Guilherme Paredes||",
-        "2": "Vitor Andrade||"
-      }
-    },
     "2026-12-03": {
       "6": {
         "0": "João Matoso||",
@@ -254,6 +179,17 @@
       },
       "22": {
         "1": "Monique Zeferino||"
+      }
+    },
+    "2026-12-17": {
+      "6": {
+        "0": "João Matoso||"
+      },
+      "7": {
+        "0": "João Matoso||"
+      },
+      "8": {
+        "0": "João Matoso||"
       }
     }
   }
