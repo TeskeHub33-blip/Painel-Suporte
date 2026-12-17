@@ -531,7 +531,8 @@ def anexar_texto_dos_prints(open_tickets):
 
 def main():
     now_utc = datetime.utcnow()
-    today_str = now_utc.strftime("%Y-%m-%d")
+    # "hoje" = dia de calendario em Brasilia (UTC-3): o dia comeca as 03:00Z. Antes usava o dia UTC e o "Resolvidos hoje" perdia 21h-23h59 BRT.
+    today_str = (now_utc - timedelta(hours=3)).strftime("%Y-%m-%d")
 
     # 1. Chamados abertos (com clients/organizacao, reopenedIn, e a 1a acao/descricao do chamado —
     # usada para detectar "carga parada" tambem pelo texto da descricao, nao so pelo assunto).
@@ -689,7 +690,7 @@ def main():
     resolved_today = fetch({
         "$select": "id,protocol,subject,category,status,resolvedIn,resolvedInFirstCall,actionCount,createdDate,origin,ownerTeam",
         "$expand": "owner($select=businessName),clients($expand=organization),statusHistories",
-        "$filter": f"resolvedIn ge {today_str}T00:00:00Z",
+        "$filter": f"resolvedIn ge {today_str}T03:00:00Z",
         "$top": 200,
     })
     # 'Resolvidos hoje' = passou para 'Resolvido' hoje, ou foi fechado hoje sem nunca ter passado por 'Resolvido'.
@@ -698,7 +699,7 @@ def main():
         hs = t.get('statusHistories')
         if not hs:
             return True  # sem historico: mantem o comportamento antigo
-        ini = f"{today_str}T00:00:00"
+        ini = f"{today_str}T03:00:00"
         if t.get('status') == 'Cancelado' and not any(h.get('status') in ('Resolvido', 'Fechado') for h in hs):
             return False  # cancelado direto nao e' resolucao
         if any(h.get('status') == 'Resolvido' for h in hs):
