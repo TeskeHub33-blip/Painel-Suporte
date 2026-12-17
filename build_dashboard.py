@@ -230,6 +230,12 @@ for t in raw_resolved:
         'clientOrg': extract_org(t.get('clients')),
     })
 
+def first_resolved_date(t):
+    """Data da 1a passagem por 'Resolvido' (historico de status); sem historico, cai no resolvedIn.
+    'Fechado' nunca conta como resolucao (resolvedIn pode ser a data do fechamento automatico)."""
+    ds = sorted(h['changedDate'] for h in (t.get('statusHistories') or []) if h.get('status') == 'Resolvido' and h.get('changedDate'))
+    return ds[0] if ds else t.get('resolvedIn')
+
 def clean_month_record(t, keep_status_histories):
     owner = t.get('owner') or {}
     rec = {
@@ -239,6 +245,7 @@ def clean_month_record(t, keep_status_histories):
         'category': t.get('category') or 'Sem categoria',
         'urgency': t.get('urgency') or 'Sem urgencia',
         'resolvedIn': t.get('resolvedIn'),
+        'resolvidoEm': first_resolved_date(t),
         'slaSolutionDate': t.get('slaSolutionDate'),
         'origin': t.get('origin'),
         'ownerName': owner.get('businessName') or 'Sem tecnico',
@@ -832,7 +839,7 @@ tr.clickable-row:hover td {{ background: rgba(255,255,255,0.03); }}
       <div class="kpi-row" id="kpiReuniaoMensalMeta" style="grid-template-columns: repeat(1, 1fr);"></div>
       <div class="kpi-row" id="kpiReuniaoMensalSla" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin-top:-4px;"></div>
       <div class="panel" style="margin-top: 18px;">
-        <h2>📋 Chamados fechados por categoria (por mes)
+        <h2>📋 Chamados resolvidos por categoria (por mes)
           <span class="seg-toggle" id="reuniaoMensalModoToggle" role="group" aria-label="Exibir categorias como">
             <button type="button" class="active" data-modo="qtd" onclick="setReuniaoMensalModo('qtd')">Quantidade</button>
             <button type="button" data-modo="sla" onclick="setReuniaoMensalModo('sla')">% SLA</button>
@@ -2238,7 +2245,7 @@ function calcularMetaAutomatica(colaborador, indicador, mesKey) {{
     const reabertos = todos.filter(r => r.reopenedIn).length;
     const pct = reabertos / todos.length * 100;
     const v = pct <= cfg.alvoPct ? 1 : cfg.alvoPct / pct;
-    return {{ v, txt: pct.toFixed(1).replace('.', ',') + '%', j: `Automatico: ${{reabertos}} de ${{todos.length}} chamados fechados foram reabertos (${{pct.toFixed(1).replace('.', ',')}}%) — meta: no maximo ${{cfg.alvoPct}}%`, automatico: true }};
+    return {{ v, txt: pct.toFixed(1).replace('.', ',') + '%', j: `Automatico: ${{reabertos}} de ${{todos.length}} chamados resolvidos foram reabertos (${{pct.toFixed(1).replace('.', ',')}}%) — meta: no maximo ${{cfg.alvoPct}}%`, automatico: true }};
   }}
   if (cfg.apenasMesAtual && offset !== '0') return null; // depende de statusHistories, so' existe no mes corrente
   const todos = doColab();
@@ -3954,7 +3961,7 @@ function initReuniaoMensal() {{
   // KPIs de SLA mensal (um por mes, mais recente primeiro)
   const linhasParaKpi = linhas.slice().reverse();
   document.getElementById('kpiReuniaoMensalSla').innerHTML = linhasParaKpi.map(l =>
-    kpiTileStatic(l.pctSla !== null && l.pctSla < 70 ? 'danger' : 'ok', `${{l.pctSla}}%`, `SLA no prazo — ${{l.label}}`, `${{l.total}} chamados fechados no mes`)
+    kpiTileStatic(l.pctSla !== null && l.pctSla < 70 ? 'danger' : 'ok', `${{l.pctSla}}%`, `SLA no prazo — ${{l.label}}`, `${{l.total}} chamados resolvidos no mes`)
   ).join('');
 
   // Tabela de categorias por mes (mesmo layout da planilha de reuniao)
@@ -4021,15 +4028,15 @@ function initReuniaoMensal() {{
   // INDEVIDAMENTE pelo Azure (mesma regra dos demais indicadores) — so' conta reabertura de cliente/agente.
   const celulaReaberturas = (pct, reabertos, total, mesKey) => tdClick(`openModalReuniaoMensalReaberturas(${{jsStr(mesKey)}})`,
     pct !== null ? pct.toLocaleString('pt-BR', {{ minimumFractionDigits: 1, maximumFractionDigits: 1 }}) + '%' : '-', '',
-    `${{reabertos}} de ${{total}} chamados fechados foram reabertos (desconsidera reaberturas indevidas do Azure) — clique para ver os chamados`);
+    `${{reabertos}} de ${{total}} chamados resolvidos foram reabertos (desconsidera reaberturas indevidas do Azure) — clique para ver os chamados`);
   // Satisfacao = NPS do Sensedata pelo mes da pesquisa (promotores 9-10 menos detratores 0-6). Faixas
   // classicas do NPS: >= 50 verde, 0 a 49 amarelo, negativo vermelho. Mes sem pesquisa mostra '–'.
   // Satisfacao do chamado (pesquisa nativa do Movidesk): % de respostas positivas (satisfeito / faces 4-5 /
   // NPS 9-10 / sim) entre os chamados fechados do periodo que foram avaliados. Verde >= 85, amarelo >= 70.
   const celulaPesquisa = (pq, mesKey) => {{
-    if (!pq || !pq.n) return tdClick('void(0)', '–', ' cursor:default; color:var(--text3);', `Nenhum dos ${{pq ? pq.total : 0}} chamados fechados teve resposta na pesquisa de satisfacao`);
+    if (!pq || !pq.n) return tdClick('void(0)', '–', ' cursor:default; color:var(--text3);', `Nenhum dos ${{pq ? pq.total : 0}} chamados resolvidos teve resposta na pesquisa de satisfacao`);
     const cor = pq.pct >= 85 ? 'var(--ok)' : (pq.pct >= 70 ? 'var(--warn)' : 'var(--danger)');
-    const tip = `${{pq.positivas}} respostas positivas de ${{pq.n}} (${{pq.n}} de ${{pq.total}} chamados fechados avaliados = ${{pq.taxa.toFixed(1).replace('.', ',')}}% de taxa de resposta) — clique para ver os chamados`;
+    const tip = `${{pq.positivas}} respostas positivas de ${{pq.n}} (${{pq.n}} de ${{pq.total}} chamados resolvidos avaliados = ${{pq.taxa.toFixed(1).replace('.', ',')}}% de taxa de resposta) — clique para ver os chamados`;
     return tdClick(`openModalReuniaoMensalPesquisa(${{jsStr(mesKey)}})`, `${{Math.round(pq.pct)}}% <span style="font-weight:400; color:var(--text3); font-size:11px;">(${{pq.n}})</span>`, ` font-weight:700; color:${{cor}};`, tip);
   }};
   const celulaNps = (nps) => {{
@@ -4042,7 +4049,7 @@ function initReuniaoMensal() {{
   // daquela categoria no mes (vermelho abaixo de 70%, mesmo limite do KPI de SLA do painel).
   const celulaCategoria = (qtd, sla, tempo, pesq, onclickExpr, metaF) => {{
     if (reuniaoMensalModo === 'felicidade') {{
-      if (!pesq || !pesq.n) return tdClick(onclickExpr, '–', ' color:var(--text3);', `Nenhum dos ${{qtd}} chamados fechados teve resposta na pesquisa de satisfacao — clique para ver os chamados`);
+      if (!pesq || !pesq.n) return tdClick(onclickExpr, '–', ' color:var(--text3);', `Nenhum dos ${{qtd}} chamados resolvidos teve resposta na pesquisa de satisfacao — clique para ver os chamados`);
       const falta = felNecessarias(pesq.positivas, pesq.n);
       const cor = pesq.pct >= FEL_META ? 'var(--ok)' : (pesq.pct >= 85 ? 'var(--warn)' : 'var(--danger)');
       const sub = falta === 0 ? '✓ meta' : `+${{falta}} p/ meta`;
@@ -4060,23 +4067,23 @@ function initReuniaoMensal() {{
     }}
     if (reuniaoMensalModo === 'satisfacao') {{
       // % de respostas positivas da pesquisa de satisfacao (Movidesk) entre os chamados da categoria que foram avaliados
-      if (!pesq || !pesq.n) return tdClick(onclickExpr, '–', ' color:var(--text3);', `Nenhum dos ${{qtd}} chamados fechados teve resposta na pesquisa de satisfacao — clique para ver os chamados`);
+      if (!pesq || !pesq.n) return tdClick(onclickExpr, '–', ' color:var(--text3);', `Nenhum dos ${{qtd}} chamados resolvidos teve resposta na pesquisa de satisfacao — clique para ver os chamados`);
       const cor = pesq.pct >= 85 ? 'var(--ok)' : (pesq.pct >= 70 ? 'var(--warn)' : 'var(--danger)');
-      const tip = `${{pesq.positivas}} respostas positivas de ${{pesq.n}} avaliadas (${{qtd}} chamados fechados, ${{pesq.taxa.toFixed(1).replace('.', ',')}}% de taxa de resposta) — clique para ver os chamados`;
+      const tip = `${{pesq.positivas}} respostas positivas de ${{pesq.n}} avaliadas (${{qtd}} chamados resolvidos, ${{pesq.taxa.toFixed(1).replace('.', ',')}}% de taxa de resposta) — clique para ver os chamados`;
       return tdClick(onclickExpr, `${{Math.round(pesq.pct)}}% <span style="font-weight:400; color:var(--text3); font-size:11px;">(${{pesq.n}})</span>`, ` font-weight:700; color:${{cor}};`, tip);
     }}
     if (reuniaoMensalModo === 'tempo') {{
       const tip = tempo.n
         ? `Tempo medio de atendimento (criacao ate resolucao) de ${{tempo.n}} chamado(s) — clique para ver os chamados`
-        : `Sem chamados fechados (${{qtd}}) — clique para ver os chamados`;
+        : `Sem chamados resolvidos (${{qtd}}) — clique para ver os chamados`;
       return tdClick(onclickExpr, tempo.mttrH !== null ? fmtH(tempo.mttrH) : '–', '', tip);
     }}
     if (reuniaoMensalModo !== 'sla') return tdClick(onclickExpr, qtd);
     const txt = sla.pct !== null ? sla.pct + '%' : '–';
     const cor = sla.pct !== null && sla.pct < 70 ? ' color:var(--danger); font-weight:700;' : '';
     const tip = sla.comSla
-      ? `${{sla.noPrazo}} de ${{sla.comSla}} chamados com SLA no prazo (${{qtd}} fechados) — clique para ver os chamados`
-      : `Sem chamados com SLA definido (${{qtd}} fechados) — clique para ver os chamados`;
+      ? `${{sla.noPrazo}} de ${{sla.comSla}} chamados com SLA no prazo (${{qtd}} resolvidos) — clique para ver os chamados`
+      : `Sem chamados com SLA definido (${{qtd}} resolvidos) — clique para ver os chamados`;
     return tdClick(onclickExpr, txt, cor, tip);
   }};
   function renderTabela() {{
@@ -4129,8 +4136,8 @@ function initReuniaoMensal() {{
     : reuniaoMensalModo === 'felicidade'
     ? "Todos os meses desde jan/2026 — time Suporte · felicidade = % de respostas positivas na pesquisa de satisfacao (meta 95%). Abaixo do %: quantas respostas positivas a mais faltam para chegar na meta e positivas/respostas; depois, tempo e SLA: hoje · media dos chamados em que o cliente ficou feliz, e o valor necessario para 95% (calculado com a media dos meses >= 95% e dos meses < 95% da categoria)"
     : reuniaoMensalModo === 'tempo'
-    ? "Todos os meses desde jan/2026 — time Suporte · colunas de categoria em tempo medio de atendimento (criacao ate resolucao; '–' = nenhum chamado fechado)"
-    : 'Todos os meses desde jan/2026 — time Suporte · colunas de categoria em quantidade de chamados fechados';
+    ? "Todos os meses desde jan/2026 — time Suporte · colunas de categoria em tempo medio de atendimento (criacao ate resolucao; '–' = nenhum chamado resolvido)"
+    : 'Todos os meses desde jan/2026 — time Suporte · colunas de categoria em quantidade de chamados resolvidos';
   }}
   window._renderTabelaReuniaoMensal = renderTabela;
   function renderGrafFel() {{
@@ -4271,7 +4278,7 @@ function initReuniaoMensal() {{
         <td style="font-size:12.5px;">${{x.acoes.length ? x.acoes.map(a => esc(a)).join('<br>') : '<span style="color:var(--ok);">✓ dentro do necessário</span>'}}</td>
       </tr>`;
     }}).join('');
-    document.getElementById('tabelaMelhorar').innerHTML = `<table><thead><tr><th>Categoria (chamados fechados)</th><th>😊 Felicidade</th><th>SLA atual → necessário</th><th>⏱ Tempo atual → necessário</th><th style="text-align:left;">O que melhorar para o mês ficar melhor</th></tr></thead>
+    document.getElementById('tabelaMelhorar').innerHTML = `<table><thead><tr><th>Categoria (chamados resolvidos)</th><th>😊 Felicidade</th><th>SLA atual → necessário</th><th>⏱ Tempo atual → necessário</th><th style="text-align:left;">O que melhorar para o mês ficar melhor</th></tr></thead>
       <tbody>${{corpo || '<tr><td colspan="5" style="color:var(--ok);">Nenhuma categoria abaixo do necessário nos indicadores marcados. 🎉</td></tr>'}}</tbody></table>`;
     document.getElementById('melSub').textContent = `${{l.label}} — ${{itens.filter(x => x.abaixo).length}} categoria(s) abaixo do necessário nos indicadores marcados. Tempo e SLA necessários são estimados pelo histórico do ano (ver o gráfico acima); clique no nome para ver os chamados.`;
   }}
