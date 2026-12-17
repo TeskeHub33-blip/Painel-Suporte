@@ -373,12 +373,10 @@ def first_resolution_month(ticket):
     )
     if resolvidos:
         dt_str = resolvidos[0]['changedDate']
-    elif hist:
-        # Tem historico mas NUNCA passou por 'Resolvido': foi FECHADO direto (ex.: fechamento automatico de
-        # 'Aguardando Cliente' por falta de resposta). Isso e' fechamento, nao resolucao — o painel conta so'
-        # RESOLVIDOS. (Antes caia no fallback abaixo e entrava como resolvido na data do fechamento: ~metade
-        # dos 'resolvidos' de out-nov/2026 eram assim.)
-        return None
+    elif any(h.get('status') == 'Fechado' and h.get('changedDate') for h in hist):
+        # NUNCA passou por 'Resolvido': foi FECHADO direto (99% vindo de 'Aguardando Cliente', cliente sem
+        # resposta). Regra do usuario: conta como resolvido, na data do 1o fechamento.
+        dt_str = sorted(h['changedDate'] for h in hist if h.get('status') == 'Fechado' and h.get('changedDate'))[0]
     elif ticket.get('resolvedIn'):
         dt_str = ticket['resolvedIn']  # fallback so' quando nao ha statusHistories nenhum
     else:
@@ -690,18 +688,21 @@ def main():
         "$filter": f"resolvedIn ge {today_str}T00:00:00Z",
         "$top": 200,
     })
-    # 'Resolvidos hoje' = passou para 'Resolvido' hoje. Fechado direto (sem 'Resolvido') ou resolvido antes e so'
-    # fechado hoje (resolvedIn vira a data do fechamento) nao contam.
+    # 'Resolvidos hoje' = passou para 'Resolvido' hoje, ou foi fechado hoje sem nunca ter passado por 'Resolvido'.
+    # Resolvido antes e so' fechado hoje nao conta de novo.
     def _resolvido_hoje(t):
         hs = t.get('statusHistories')
         if not hs:
             return True  # sem historico: mantem o comportamento antigo
-        return any(h.get('status') == 'Resolvido' and (h.get('changedDate') or '') >= f"{today_str}T00:00:00" for h in hs)
+        ini = f"{today_str}T00:00:00"
+        if any(h.get('status') == 'Resolvido' for h in hs):
+            return any(h.get('status') == 'Resolvido' and (h.get('changedDate') or '') >= ini for h in hs)
+        return any(h.get('status') == 'Fechado' and (h.get('changedDate') or '') >= ini for h in hs)
     antes_rh = len(resolved_today)
     resolved_today = [t for t in resolved_today if _resolvido_hoje(t)]
     for t in resolved_today:
         t.pop('statusHistories', None)
-    print(f"[info] resolvidos hoje: {len(resolved_today)} (descartados {antes_rh - len(resolved_today)} fechados sem resolucao hoje)", flush=True)
+    print(f"[info] resolvidos hoje: {len(resolved_today)} (descartados {antes_rh - len(resolved_today)} ja resolvidos antes)", flush=True)
     save("resolved_today.json", resolved_today)
 
     # 3. Resolvidos desde janeiro/2026, agrupados pelo MES DA 1a RESOLUCAO (nao pelo resolvedIn
@@ -823,7 +824,7 @@ def main():
             fora_do_periodo += 1  # resolvido antes de jan/2026 (chamado antigo reaberto ha pouco) ou no futuro
     print(f"[info] chamados buscados ate agora (inclui {MESES_BUFFER_ANTERIOR} meses de buffer antes de jan/2026 "
           f"so' pra pegar backlog antigo resolvido no periodo exibido): {len(todos_criados)} "
-          f"({sem_resolucao} sem resolucao, dos quais {fechados_sem_resolver} FECHADOS direto sem passar por Resolvido; "
+          f"({sem_resolucao} ainda sem resolucao ({fechados_sem_resolver} fechados sem data); "
           f"{fora_do_periodo} resolvidos fora do periodo jan/2026-atual)", flush=True)
     # customFieldValues (Motivo de Priorizacao) so' e' buscado pro mes CORRENTE (offset 0) dos
     # resolvidos — usado pro hint de tempo medio de resolucao "alto impacto vs demais" no card

@@ -231,10 +231,13 @@ for t in raw_resolved:
     })
 
 def first_resolved_date(t):
-    """Data da 1a passagem por 'Resolvido' (historico de status); sem historico, cai no resolvedIn.
-    'Fechado' nunca conta como resolucao (resolvedIn pode ser a data do fechamento automatico)."""
-    ds = sorted(h['changedDate'] for h in (t.get('statusHistories') or []) if h.get('status') == 'Resolvido' and h.get('changedDate'))
-    return ds[0] if ds else t.get('resolvedIn')
+    """Data da 1a passagem por 'Resolvido'; se nunca passou (fechado direto), a do 1o 'Fechado'; sem historico, resolvedIn."""
+    hs = t.get('statusHistories') or []
+    for st in ('Resolvido', 'Fechado'):
+        ds = sorted(h['changedDate'] for h in hs if h.get('status') == st and h.get('changedDate'))
+        if ds:
+            return ds[0]
+    return t.get('resolvedIn')
 
 def clean_month_record(t, keep_status_histories):
     owner = t.get('owner') or {}

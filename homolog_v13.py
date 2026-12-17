@@ -5,7 +5,7 @@ SO' a versao de homologacao usa este JS (homolog_extras.aplicar_homologacao com 
 
 Definicoes (as mesmas do restante da aba: time Suporte, sem cancelados, respeita o filtro de cliente):
   - aberto no dia  = chamado CRIADO naquele dia (data de Brasilia), entre os resolvidos dos meses carregados e os abertos agora
-  - resolvido no dia = chamado que passou para 'Resolvido' naquele dia (resolvidoEm = 1a passagem por Resolvido; 'Fechado' direto nao conta)
+  - resolvido no dia = chamado que passou para 'Resolvido' naquele dia (resolvidoEm = 1a passagem por Resolvido, ou o 1o Fechado se nunca foi Resolvido)
   - saldo do dia   = abertos - resolvidos (positivo: a fila cresceu)
 """
 
@@ -100,7 +100,7 @@ function hdMudaTipo(t) { hdTipo = t; hdRender(); }
 
 def aplicar_v13(html):
     painel = ('<div class="panel" id="histDiario" style="margin-top: 18px;"><div class="hd-topo"><div><h2>Chamados abertos e resolvidos por dia</h2>'
-              '<div class="panel-sub">Abertos = chamados criados no dia. Resolvidos = chamados que passaram para Resolvido no dia (fechamento automático sem resolução não conta). Time Suporte, sem cancelados, e segue o filtro de cliente desta aba. '
+              '<div class="panel-sub">Abertos = chamados criados no dia. Resolvidos = chamados resolvidos no dia (inclui os fechados por falta de resposta do cliente, na data do fechamento). Time Suporte, sem cancelados, e segue o filtro de cliente desta aba. '
               'Saldo positivo significa que a fila cresceu naquele dia.</div></div>'
               '<div style="display:flex; gap:10px; align-items:center;"><span class="seg-toggle" id="hdTipoToggle" role="group" aria-label="Tipo de gráfico"><button type="button" class="active" data-t="linhas" onclick="hdMudaTipo(\'linhas\')">Linhas</button><button type="button" data-t="barras" onclick="hdMudaTipo(\'barras\')">Barras</button></span>'
               '<select id="hdPeriodo" class="itil-select" title="Período" style="max-width:200px; font-size:12px; padding:4px 8px;"></select></div></div>'
