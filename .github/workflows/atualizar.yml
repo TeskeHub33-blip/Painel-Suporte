@@ -39,7 +39,7 @@ jobs:
           rm -rf /tmp/dadosrepo_in
           git clone -q --depth 1 --branch dados "https://github.com/${GITHUB_REPOSITORY}.git" /tmp/dadosrepo_in
           cd /tmp/dadosrepo_in
-          for f in created_raw_*.json chamados_abertos_mensal.json pesquisa_satisfacao.json sensedata_nps.json ultimo_comentario.json prints_ocr.json; do
+          for f in created_raw_*.json chamados_abertos_mensal.json pesquisa_satisfacao.json sensedata_nps.json ultimo_comentario.json prints_ocr.json reabertura_classes.json; do
             [ -f "$f" ] && cp -f "$f" "$GITHUB_WORKSPACE/" && echo "restaurado $f"
           done
           true
@@ -66,6 +66,7 @@ jobs:
           rm -rf /tmp/dadosrepo && mkdir /tmp/dadosrepo
           cp dados.json created_raw_*.json chamados_abertos_mensal.json pesquisa_satisfacao.json sensedata_nps.json ultimo_comentario.json /tmp/dadosrepo/
           [ -f prints_ocr.json ] && cp prints_ocr.json /tmp/dadosrepo/ || true
+          [ -f reabertura_classes.json ] && cp reabertura_classes.json /tmp/dadosrepo/ || true
           echo '{"git":{"deploymentEnabled":{"dados":false}},"ignoreCommand":"exit 0"}' > /tmp/dadosrepo/vercel.json
           cd /tmp/dadosrepo
           git init -q -b dados

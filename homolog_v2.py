@@ -66,8 +66,8 @@ function hmlGraficoMensal(cat) {
   Object.keys(MONTH_YM).forEach(k => {
     const its = (RESOLVED_MONTHS[k] || []).filter(r => r.category === cat), ym = MONTH_YM[k];
     res[ym] = its.length;
-    const cs = its.filter(r => r.slaSolutionDate && r.resolvedIn);
-    prazo[ym] = cs.length ? Math.round(cs.filter(r => parseDt(r.resolvedIn) <= parseDt(r.slaSolutionDate)).length / cs.length * 100) + '%' : '–';
+    const cs = its.filter(entraSla);
+    prazo[ym] = cs.length ? Math.round(cs.filter(slaNoPrazo).length / cs.length * 100) + '%' : '–';
   });
   const yms = Array.from(new Set(Object.keys(abertas).concat(Object.keys(res)))).sort().filter(ym => ym >= '2025-07').slice(-12);
   const series = [{nome: 'Resolvidas no mês', cor: 'var(--navy)', v: yms.map(y => res[y] || 0)}];

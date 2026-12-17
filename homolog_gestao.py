@@ -124,8 +124,8 @@ function renderGbIndicadores(todas, por) {
   // por mes: bugs resolvidos, % no prazo (com SLA) e tempo medio
   const meses = Object.keys(MONTH_YM).sort((a, b) => Number(b) - Number(a)).map(k => {
     const its = (RESOLVED_MONTHS[k] || []).filter(r => r.category === 'Bug');
-    const comSla = its.filter(r => r.slaSolutionDate && r.resolvedIn);
-    const ok = comSla.filter(r => parseDt(r.resolvedIn) <= parseDt(r.slaSolutionDate)).length;
+    const comSla = its.filter(entraSla);
+    const ok = comSla.filter(slaNoPrazo).length;
     const tempos = its.filter(r => r.createdDate && r.resolvedIn).map(r => (parseDt(r.resolvedIn) - parseDt(r.createdDate)) / 864e5);
     return `<tr><td>${MONTH_LABELS[k]}</td><td style="text-align:right;">${its.length}</td><td style="text-align:right;">${comSla.length ? Math.round(ok / comSla.length * 100) + '%' : '–'}</td><td style="text-align:right;">${gmFmtN(gmMedia(tempos))}</td></tr>`;
   }).join('');

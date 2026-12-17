@@ -16,6 +16,8 @@ from datetime import datetime, timedelta
 
 import requests
 
+import resolucao
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 BASE_URL = "https://api.movidesk.com/public/v1/tickets"
 # /tickets/past: endpoint documentado separadamente pela Movidesk especificamente pra dados
@@ -191,13 +193,13 @@ ABERTOS_MENSAL_FILE = "chamados_abertos_mensal.json"
 MESES_ABERTOS_2025 = [f"2025-{m:02d}" for m in range(1, 13)]
 
 
-CRITERIO_ABERTOS = "suporte_sem_cancelado_sem_melhoria"
+CRITERIO_ABERTOS = "suporte_n1_n2_n3_sem_cancelado_sem_melhoria"
 
 
 def contar_abertos_suporte(chamados):
     """Chamados ABERTOS (= criados) no mes pelo time Suporte, sem os Cancelados e SEM a categoria
     Melhoria (a pedido da gestao, 2026-10-20) — base do comparativo Emissoes x Chamados."""
-    return sum(1 for t in chamados if t.get("ownerTeam") == "Suporte" and t.get("status") != "Cancelado"
+    return sum(1 for t in chamados if str(t.get("ownerTeam") or "").startswith("Suporte") and t.get("status") != "Cancelado"
                and t.get("category") != "Melhoria")
 
 
@@ -351,41 +353,22 @@ def atualizar_sensedata_nps():
     print(f"[info] NPS do Sensedata: {len(respostas)} respostas", flush=True)
 
 
-def first_resolution_month(ticket):
-    """Mes (ano, mes) em que o chamado foi resolvido/fechado PELA PRIMEIRA VEZ, usando o
-    historico de status — nao o campo resolvedIn atual do chamado.
+CLASSES_REAB = {}  # reabertura_classes.json (carregado em main): {id: {dataReabertura: classe}} — ver resolucao.py
 
-    Por que nao usar resolvedIn direto: esse campo reflete a resolucao MAIS RECENTE, nao a
-    primeira. Um chamado criado e resolvido em abril, mas REABERTO (pela integracao do Azure ou
-    por um agente) e resolvido de novo em julho, passa a ter resolvedIn apontando pra julho — ele
-    simplesmente desaparece da contagem de abril, mesmo tendo sido resolvido la' originalmente.
-    Confirmado isso investigando abril/2026: dezenas de chamados criados naquele mes e resolvidos
-    na epoca foram reabertos meses depois, fazendo o filtro `resolvedIn em abril` da API devolver
-    so' uma fracao (15 de ~1100+) dos chamados que realmente foram resolvidos pela 1a vez em
-    abril. Por isso a busca agora e' por MES DE CRIACAO (campo estavel, nunca muda) e este
-    calculo deriva o mes da 1a resolucao a partir do historico de status de cada chamado."""
-    # So' 'Resolvido' conta como resolucao — 'Fechado' e' a data de FECHAMENTO (etapa seguinte,
-    # manual ou automatica apos 3 dias), nunca deve ser usada no lugar da data de resolucao.
-    hist = ticket.get('statusHistories') or []
-    resolvidos = sorted(
-        (h for h in hist if h.get('status') == 'Resolvido' and h.get('changedDate')),
-        key=lambda h: h['changedDate'],
-    )
-    if resolvidos:
-        dt_str = resolvidos[0]['changedDate']
-    elif any(h.get('status') == 'Fechado' and h.get('changedDate') for h in hist):
-        # NUNCA passou por 'Resolvido': foi FECHADO direto (99% vindo de 'Aguardando Cliente', cliente sem
-        # resposta). Regra do usuario: conta como resolvido, na data do 1o fechamento.
-        dt_str = sorted(h['changedDate'] for h in hist if h.get('status') == 'Fechado' and h.get('changedDate'))[0]
-    elif ticket.get('status') == 'Cancelado' and hist:
-        # Cancelado DIRETO (nunca passou por Resolvido nem Fechado): nao e' resolucao. Cancelado que ja tinha
-        # sido resolvido antes entra normalmente (cai no 1o ramo).
+
+def first_resolution_month(ticket):
+    """Mes (ano, mes) em que o chamado foi DE FATO resolvido, pela regra unica de resolucao.py:
+    1a resolucao (Resolvido, ou Fechado direto sem nunca ter sido Resolvido) — a menos que ele tenha voltado por NAO
+    ter sido resolvido, caso em que vale a resolucao seguinte (e, se esta aberto de novo, ainda nao conta). Reaberturas
+    do Azure, apos fechamento automatico, so' de agradecimento ou de outro assunto NAO mudam a data.
+
+    Por que nao usar resolvedIn direto: esse campo reflete a resolucao MAIS RECENTE do Movidesk — um chamado resolvido em
+    abril e reaberto/resolvido de novo em julho por qualquer motivo trocaria de mes. A busca e' por MES DE CRIACAO
+    (campo estavel) e o mes de resolucao e' derivado do historico de status de cada chamado."""
+    ref = resolucao.ref_resolucao(ticket, CLASSES_REAB)
+    if not ref:
         return None
-    elif ticket.get('resolvedIn'):
-        dt_str = ticket['resolvedIn']  # fallback so' quando nao ha statusHistories nenhum
-    else:
-        return None
-    dt = datetime.fromisoformat(dt_str.split('.')[0])
+    dt = datetime.fromisoformat(ref.split('.')[0])
     return dt.year, dt.month
 
 
@@ -529,7 +512,113 @@ def anexar_texto_dos_prints(open_tickets):
           f"({sum(1 for t in novos if t.get('printTexto'))} com texto lido)", flush=True)
 
 
+STATUS_FINAIS = ("Resolvido", "Fechado", "Cancelado")
+REFRESH_CHUNK = 15
+REFRESH_MAX_REQ = 30      # requisicoes por ciclo (limite do Movidesk: 10/min)
+CLASSES_MAX_REQ = 25
+CLASSES_CHUNK = 5
+
+
+def buscar_chamados_por_id(ids, max_req):
+    """Busca chamados por id com o mesmo select/expand dos meses (lotes pequenos; tenta /tickets e depois /tickets/past).
+    Devolve ({id: registro}, requisicoes_usadas)."""
+    achados, usadas = {}, 0
+    for i in range(0, len(ids), REFRESH_CHUNK):
+        lote = ids[i:i + REFRESH_CHUNK]
+        for base in (BASE_URL, PAST_URL):
+            faltam = [x for x in lote if x not in achados]
+            if not faltam or usadas >= max_req:
+                break
+            usadas += 1
+            filt = " or ".join(f"id eq {x}" for x in faltam)
+            for r in fetch({"$select": MONTH_SELECT, "$expand": MONTH_EXPAND, "$filter": filt, "$top": REFRESH_CHUNK}, base_url=base):
+                achados[str(r["id"])] = r
+        if usadas >= max_req:
+            break
+    return achados, usadas
+
+
+def refresca_cache_obsoleto(por_mes, ids_abertos, frescos):
+    """Os meses de criacao antigos sao buscados UMA vez e ficam em cache (created_raw_*.json): um chamado que estava aberto
+    naquele dia e foi resolvido/fechado/cancelado depois ficava congelado como aberto (e nunca entrava em 'resolvidos'),
+    e um chamado fechado que foi REABERTO depois ficava congelado como fechado. Aqui, a cada ciclo, reconsulta por id so':
+      - cache nao-final que JA NAO esta na lista de abertos de agora (saiu do aberto);
+      - cache final que AGORA esta na lista de abertos (foi reaberto).
+    Atualiza o registro no lugar e regrava so' os meses alterados. Mais recentes primeiro; limite de requisicoes por ciclo."""
+    pend = []  # (mes, registro)
+    for key in sorted(por_mes, reverse=True):
+        if key in frescos:
+            continue
+        for r in por_mes[key]:
+            sid = str(r.get("id"))
+            final = r.get("status") in STATUS_FINAIS
+            if (not final and sid not in ids_abertos) or (final and r.get("status") != "Cancelado" and sid in ids_abertos):
+                pend.append((key, r))
+    if not pend:
+        print("[info] cache de meses antigos: nenhum chamado desatualizado", flush=True)
+        return
+    ids = [str(r["id"]) for _, r in pend]
+    novos, usadas = buscar_chamados_por_id(ids, REFRESH_MAX_REQ)
+    alterados = set()
+    for key, r in pend:
+        n = novos.get(str(r["id"]))
+        if n:
+            r.clear()
+            r.update(n)
+            alterados.add(key)
+    for key in alterados:
+        save(f"created_raw_{key}.json", por_mes[key])
+    print(f"[info] cache de meses antigos: {len(pend)} chamados desatualizados, {len(novos)} atualizados agora em {usadas} requisicoes "
+          f"(meses regravados: {', '.join(sorted(alterados)) or '-'})", flush=True)
+
+
+def atualizar_classes_reabertura(chamados):
+    """Le, nos chamados que foram reabertos por uma pessoa (nao pelo Azure, nao depois de fechado), a primeira mensagem
+    publica apos a reabertura e guarda so' a CLASSE (agradecimento / outro assunto / nao resolvido) em
+    reabertura_classes.json — nunca o texto. Mais recentes primeiro; ate CLASSES_MAX_REQ requisicoes por ciclo."""
+    global CLASSES_REAB
+    classes = resolucao.carrega_classes(BASE_DIR)
+    pend = []
+    for t in chamados:
+        if not str(t.get("ownerTeam") or "").startswith("Suporte"):
+            continue
+        ds = resolucao.reaberturas_pendentes(t, classes)
+        if ds:
+            pend.append((str(t["id"]), ds))
+    pend.sort(key=lambda x: x[0], reverse=True)
+    total_pend, usadas, feitos = len(pend), 0, 0
+    for i in range(0, len(pend), CLASSES_CHUNK):
+        if usadas >= CLASSES_MAX_REQ:
+            break
+        lote = dict(pend[i:i + CLASSES_CHUNK])
+        achados = set()
+        for base in (BASE_URL, PAST_URL):
+            faltam = [x for x in lote if x not in achados]
+            if not faltam or usadas >= CLASSES_MAX_REQ:
+                break
+            usadas += 1
+            filt = " or ".join(f"id eq {x}" for x in faltam)
+            for r in fetch({"$select": "id", "$expand": "actions($select=id,type,createdDate,description;$expand=createdBy($select=id,profileType))",
+                            "$filter": filt, "$top": CLASSES_CHUNK}, base_url=base):
+                sid = str(r["id"])
+                achados.add(sid)
+                acoes = sorted((a for a in (r.get("actions") or []) if a.get("createdDate") and a.get("type") == 1), key=lambda a: a["createdDate"])
+                for data in lote.get(sid, []):
+                    limite = (datetime.fromisoformat(data) - timedelta(minutes=10)).strftime("%Y-%m-%dT%H:%M:%S")
+                    a = next((x for x in acoes if x["createdDate"][:19] >= limite), None)
+                    cliente = a and ((a.get("createdBy") or {}).get("profileType") == 2)
+                    classes.setdefault(sid, {})[data] = resolucao.classifica_texto(a.get("description")) if cliente else "nao_resolvido"
+                    feitos += 1
+    if feitos:
+        with open(os.path.join(BASE_DIR, resolucao.ARQUIVO_CLASSES), "w", encoding="utf-8") as f:
+            json.dump(classes, f, ensure_ascii=False, separators=(",", ":"))
+    CLASSES_REAB = classes
+    print(f"[info] reaberturas: {total_pend} chamados com reabertura sem classe, {feitos} classificadas agora em {usadas} requisicoes", flush=True)
+
+
 def main():
+    global CLASSES_REAB
+    CLASSES_REAB = resolucao.carrega_classes(BASE_DIR)
     now_utc = datetime.utcnow()
     # "hoje" = dia de calendario em Brasilia (UTC-3): o dia comeca as 03:00Z. Antes usava o dia UTC e o "Resolvidos hoje" perdia 21h-23h59 BRT.
     today_str = (now_utc - timedelta(hours=3)).strftime("%Y-%m-%d")
@@ -758,6 +847,7 @@ def main():
     # mes leva uns 20-60s + 3s de folego) sem sobrecarregar a API com uma rajada gigante.
     MESES_BACKFILL_POR_CICLO = 3
     todos_criados = []
+    por_mes = {}
     contagem_abertos = {}
     backfill_feitos = 0
     for offset in range(total_meses_busca):
@@ -803,8 +893,21 @@ def main():
         else:
             data = []  # ainda sem cache e o backfill deste ciclo ja foi usado noutro mes
         todos_criados.extend(data)
+        por_mes[key] = data
         if data:
             contagem_abertos[key] = contar_abertos_suporte(data)
+
+    # Item 1 da auditoria: meses em cache que ficaram desatualizados (resolvidos/fechados/reabertos depois do congelamento).
+    try:
+        frescos = {month_key(add_months(now_utc, -o)) for o in range(MESES_SEMPRE_FRESCOS)}
+        refresca_cache_obsoleto(por_mes, {str(t['id']) for t in open_tickets}, frescos)
+        contagem_abertos = {k: contar_abertos_suporte(d) for k, d in por_mes.items() if d}
+    except Exception as exc:  # noqa: BLE001
+        print(f"[aviso] atualizacao do cache de meses antigos falhou ({exc}) — segue com o cache como esta", flush=True)
+    try:
+        atualizar_classes_reabertura(todos_criados)
+    except Exception as exc:  # noqa: BLE001
+        print(f"[aviso] leitura das reaberturas falhou ({exc}) — usa as classes ja guardadas", flush=True)
 
     atualizar_sensedata_nps()
     atualizar_chamados_abertos_mensal(contagem_abertos, 2)
@@ -857,7 +960,7 @@ def main():
             "$expand": "actions($select=description,createdDate,type)",
             "$filter": (
                 f"resolvedIn ge {a.strftime('%Y-%m-%d')}T00:00:00Z and resolvedIn lt {b.strftime('%Y-%m-%d')}T00:00:00Z"
-                " and ownerTeam eq 'Suporte'"
+                " and (ownerTeam eq 'Suporte' or ownerTeam eq 'Suporte N2' or ownerTeam eq 'Suporte N3')"
                 " and (category eq 'Bug' or category eq 'Melhoria' or category eq 'Serviços')"
             ),
             "$top": 1000,
@@ -895,7 +998,7 @@ def main():
     gov_check_ids_historico = set()
     for offset, data in resolved_months.items():
         for r in data:
-            if (r.get('ownerTeam') == 'Suporte' and r.get('resolvedIn') and r.get('slaSolutionDate')
+            if (str(r.get('ownerTeam') or '').startswith('Suporte') and r.get('resolvedIn') and r.get('slaSolutionDate')
                     and r['resolvedIn'] > r['slaSolutionDate']
                     and (r.get('resolvedIn') or '').startswith('2026')):
                 if offset < MESES_SEMPRE_FRESCOS:

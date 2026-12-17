@@ -60,7 +60,7 @@ function fvBase() {
   if (FV_T) return FV_T;
   const m = new Map();
   const add = t => {
-    const id = String(t.id); if (m.has(id) || t.ownerTeam !== 'Suporte') return;
+    const id = String(t.id); if (m.has(id) || !isSuporte(t)) return;
     const cd = fvBrt(t.createdDate); if (!cd || cd < '2026-01-01') return;
     const txt = fvNorm(t.subject).replace(/[^a-z0-9\- ]+/g, ' '), cli = t.clientOrg || 'Sem cliente';
     m.set(id, { id: id, protocolo: t.protocol, assunto: t.subject || '', cat: t.category || 'Sem categoria', cli: cli, key: fvKey(cli), ym: cd.slice(0, 7), cd: cd, status: t.status, tipo: fvClasse(FV_TIPOS, txt), tema: fvClasse(FV_TEMAS, txt) });

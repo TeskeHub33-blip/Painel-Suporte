@@ -30,7 +30,7 @@ V13_JS = r"""
 function hdDia(iso) { const d = parseDt(iso); return d ? brasiliaDateStr(d) : null; }
 function hdDados() {
   const cli = (document.getElementById('selClienteHistorico') || {}).value || '';
-  const ok = r => r && r.ownerTeam === 'Suporte' && (!cli || r.clientOrg === cli);
+  const ok = r => r && isSuporte(r) && (!cli || r.clientOrg === cli);
   const criados = {}, resolvidos = {}, vistosCri = new Set();
   const contaCriado = r => { const k = String(r.protocol || r.id); if (vistosCri.has(k)) return; vistosCri.add(k); const d = hdDia(r.createdDate); if (d) criados[d] = (criados[d] || 0) + 1; };
   Object.keys(RESOLVED_MONTHS).forEach(m => (RESOLVED_MONTHS[m] || []).forEach(r => { if (!ok(r)) return; contaCriado(r); const d = hdDia(r.resolvidoEm || r.resolvedIn); if (d) resolvidos[d] = (resolvidos[d] || 0) + 1; }));
