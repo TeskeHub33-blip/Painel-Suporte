@@ -1464,16 +1464,30 @@ const SENSEDATA_NPS = __DADOS.sensedata_nps;
 // Respostas da pesquisa de satisfacao nativa do Movidesk: [id do chamado, tipo (1 satisfeito/insatisfeito, 2 faces, 3 NPS, 4 sim/nao), valor].
 const PESQUISA_MOVIDESK = __DADOS.pesquisa_movidesk;
 const MONTH_YM = __DADOS.month_ym;
+// ---- Regras unicas de resolucao / SLA / equipe (usadas por TODAS as telas) ----
+// 'Suporte' = Suporte + Suporte N2 + Suporte N3: o N2/N3 virou equipe propria no Movidesk em ago/2026, mas e' o mesmo trabalho;
+// contar so' 'Suporte' abria um buraco na serie a partir de agosto.
+function isSuporte(r) { return String((r && r.ownerTeam) || '').indexOf('Suporte') === 0; }
+// resolvedIn dos chamados resolvidos passa a ser a data de resolucao de REFERENCIA calculada no robo (resolucao.py): a 1a
+// resolucao — ou o 1o Fechado, se foi fechado direto — e a resolucao seguinte quando o chamado voltou por NAO ter sido
+// resolvido. O valor bruto do Movidesk (sempre a ultima resolucao) fica em resolvedInMovidesk.
+function normRes(arr) { (arr || []).forEach(r => { if (r && r.resolvidoEm && !r._rn) { r._rn = 1; r.resolvedInMovidesk = r.resolvedIn; r.resolvedIn = r.resolvidoEm; } }); return arr; }
+function normResMeses(o) { Object.keys(o || {}).forEach(k => normRes(o[k])); return o; }
+// SLA: uma regra so'. Fora do SLA: Servicos, Terceiros e Melhoria; chamados que esperaram orgao governamental; e quem nao tem
+// prazo de SLA ou data de resolucao (nao entram nem como 'no prazo' nem como 'fora').
+const CATEGORIAS_FORA_SLA = ['Serviços', 'Terceiros', 'Melhoria'];
+function entraSla(r) { return !!(r.slaSolutionDate && r.resolvedIn && CATEGORIAS_FORA_SLA.indexOf(r.category || '') === -1 && !aguardouOrgaoGovernamental(r)); }
+function slaNoPrazo(r) { return parseDt(r.resolvedIn) <= parseDt(r.slaSolutionDate); }
 // Historico (resolvidos por tecnico, SLA, indicadores) considera somente o time de Suporte
-const RESOLVED_TODAY_TODOS = (__DADOS.resolved).filter(r => r.ownerTeam === 'Suporte');
+const RESOLVED_TODAY_TODOS = (__DADOS.resolved).filter(isSuporte);
 const RESOLVED_TODAY = RESOLVED_TODAY_TODOS.filter(r => !TMS.foraAbertos(r.clientOrg));
-const RESOLVED_MONTH_ALL = (__DADOS.resolved_month).filter(r => r.ownerTeam === 'Suporte' && !reaberturaIndevidaAzure(r) && !TMS.foraHist(r.clientOrg));
+const RESOLVED_MONTH_ALL = normRes(__DADOS.resolved_month).filter(r => isSuporte(r) && !TMS.foraHist(r.clientOrg));
 // RESOLVED_MONTH e chatsMes ficam mutaveis (let) porque a aba Historico pode filtrar por cliente
 // e reatribui-los em renderHistoricoMes() — assim os modais de drill-down (openModalHist*) sempre
 // refletem o filtro de cliente atualmente selecionado.
 let RESOLVED_MONTH = RESOLVED_MONTH_ALL;
 let chatsMes = [];
-const RESOLVED_MONTHS_RAW = __DADOS.resolved_months;
+const RESOLVED_MONTHS_RAW = normResMeses(__DADOS.resolved_months);
 const MONTH_LABELS = __DADOS.month_labels;
 // Notas/acoes dos chamados tecnicos (Bug/Melhoria/Servicos) resolvidos no mes corrente, indexadas por
 // id do chamado — usadas so' pra achar, no log do DevOps/Azure, o comentario que marca a task em
@@ -1489,7 +1503,7 @@ const GOV_ACTIONS_BY_ID = __DADOS.gov_actions_by_id;
 // Mensal) partem de RESOLVED_MONTHS — um unico lugar garante consistencia.
 const RESOLVED_MONTHS = {};
 Object.keys(RESOLVED_MONTHS_RAW).forEach(k => {
-  RESOLVED_MONTHS[k] = RESOLVED_MONTHS_RAW[k].filter(r => r.ownerTeam === 'Suporte' && !reaberturaIndevidaAzure(r) && !TMS.foraHist(r.clientOrg));
+  RESOLVED_MONTHS[k] = RESOLVED_MONTHS_RAW[k].filter(r => isSuporte(r) && !TMS.foraHist(r.clientOrg));
 });
 // Chaves dos 3 meses mais recentes (menor offset = mais recente) — usado so' pelas baselines de
 // meta "media dos ultimos 3 meses" (One-on-One/Gamificacao antigo), que devem continuar sendo
@@ -1582,7 +1596,7 @@ const FILTERS = {
   venceHoje: t => AGING_EQUIPES.indexOf(t.ownerTeam) !== -1 && t._sla !== null && brasiliaDateStr(t._sla) === TODAY_STR,
   // Aging (22/10/2026): alem do Suporte, inclui a fila do N2 (equipe 'Suporte N2') e os chamados 'Aguardando Terceiros'.
   bouncing: t => AGING_EQUIPES.indexOf(t.ownerTeam) !== -1 && AGING_STATUS.indexOf(t.status) !== -1 && t._hoursSinceUpdate !== null && t._hoursSinceUpdate >= 48,
-  priorizados: t => t.ownerTeam === 'Suporte' && t._isPriorizado
+  priorizados: t => isSuporte(t) && t._isPriorizado
     && !isDevQueueStatus(t.status) && t.status !== 'Aguardando Cliente' && t.status !== 'Em atendimento - CS',
   contraturno: t => t.status === 'Em atendimento' && CONTRATURNO_TECNICOS.indexOf(t.ownerName) !== -1,
   naoAtualizadosHoje: t => (t.status === 'Em atendimento' || t.status === 'Aguardando Cliente' || t.status === N2_HANDOFF_STATUS) && !t._updatedToday,
@@ -1940,8 +1954,8 @@ function tableHtmlHist(items, maxRows) {
 // (desconsidera reabertura indevida do Azure e espera por orgao governamental).
 function slaStatusHtml(r) {
   if (!r.slaSolutionDate) return `<span style="color:var(--text3)">– Sem SLA</span>`;
-  if (reaberturaIndevidaAzure(r) || aguardouOrgaoGovernamental(r)) return `<span style="color:var(--text3)">– Desconsiderado</span>`;
-  const noPrazo = parseDt(r.resolvedIn) <= parseDt(r.slaSolutionDate);
+  if (!entraSla(r)) return `<span style="color:var(--text3)">– Fora do SLA</span>`;
+  const noPrazo = slaNoPrazo(r);
   return noPrazo ? `<span style="color:var(--ok); font-weight:700;">✓ No prazo</span>` : `<span style="color:var(--danger); font-weight:700;">✗ Fora do prazo</span>`;
 }
 // Tabela de chamados resolvidos da aba Clientes — mesma base do tableHtmlHist, mas com Data de
@@ -2092,16 +2106,15 @@ function abrirModalRecorrencia(idx) {
   renderModalHist(`Recorrencia — ${g.subject}`, items);
 }
 function openModalHistCategoria(cat) {
-  const items = RESOLVED_MONTH.filter(r => (r.category || 'Sem categoria') === cat && r.slaSolutionDate && !reaberturaIndevidaAzure(r) && !aguardouOrgaoGovernamental(r));
+  const items = RESOLVED_MONTH.filter(r => (r.category || 'Sem categoria') === cat && entraSla(r));
   renderModalHist(`SLA — ${cat} (mes)`, items);
 }
 function openModalHistSimple(kind) {
   if (kind === 'primeiraRespostaHoje') renderModalHist('Resolvidos c/ 1a resposta (hoje)', RESOLVED_TODAY.filter(isPrimeiraResposta));
   else if (kind === 'primeiraRespostaMes') renderModalHist('Resolvidos c/ 1a resposta (mes)', RESOLVED_MONTH.filter(isPrimeiraResposta));
   else if (kind === 'slaNoPrazoMes') renderModalHist('Fora do SLA (mes) — todas categorias', RESOLVED_MONTH.filter(r => {
-    if (!r.slaSolutionDate || reaberturaIndevidaAzure(r) || aguardouOrgaoGovernamental(r)) return false;
-    const resolvedIn = parseDt(r.resolvedIn); const slaDate = parseDt(r.slaSolutionDate);
-    return resolvedIn && slaDate && resolvedIn > slaDate;
+    if (!entraSla(r)) return false;
+    return !slaNoPrazo(r);
   }));
   else if (kind === 'chatsMes') renderModalHist('Chats resolvidos (mes)', chatsMes);
 }
@@ -2216,7 +2229,7 @@ const pctPrimeiraRespostaMes = resolvidosMes ? Math.round(resolvidosPrimeiraResp
 // comparando data de resolucao contra o prazo de SLA (slaSolutionDate).
 // So exclui os reabertos INDEVIDAMENTE (integracao do Azure) — reaberturas legitimas contam normalmente.
 const slaPorCategoria = {};
-RESOLVED_MONTH.filter(r => r.slaSolutionDate && !reaberturaIndevidaAzure(r) && !aguardouOrgaoGovernamental(r)).forEach(r => {
+RESOLVED_MONTH.filter(r => entraSla(r)).forEach(r => {
   const cat = r.category || 'Sem categoria';
   if (!slaPorCategoria[cat]) slaPorCategoria[cat] = { total: 0, noPrazo: 0 };
   slaPorCategoria[cat].total++;
@@ -2369,6 +2382,10 @@ function bateMeta(atual, meta, menorEhMelhor) {
 // Heuristica: reaberto em menos de 60 minutos apos a transicao anterior ter sido Resolvido/Fechado —
 // tempo curto demais para ser uma acao manual de cliente/agente.
 function reaberturaIndevidaAzure(r) {
+  // Flag calculada no robo com o historico COMPLETO de status (resolucao.py), valida em todos os meses. O chamado NAO e' mais
+  // descartado dos indicadores: ele conta na data da 1a resolucao (a reabertura do Azure nao muda essa data). A flag so' tira
+  // a reabertura do indicador de 'reabertos'.
+  if (r.reaberturaIndevida !== undefined) return !!r.reaberturaIndevida;
   if (!r.reopenedIn || !(r.statusHistories || []).length) return false;
   const hist = r.statusHistories.map(h => ({ ...h, _d: parseDt(h.changedDate) })).sort((a,b) => a._d - b._d);
   const reopenDt = parseDt(r.reopenedIn);
@@ -2379,9 +2396,9 @@ function reaberturaIndevidaAzure(r) {
   if (idxReopen <= 0) return false;
   const anterior = hist[idxReopen - 1];
   if (anterior.status !== 'Resolvido' && anterior.status !== 'Fechado') return false;
-  const gapMin = (reopenDt - anterior._d) / 60000;
-  return gapMin < 60;
+  return (reopenDt - anterior._d) / 60000 < 60;
 }
+function foiReaberto(r) { return !!r.reopenedIn && !reaberturaIndevidaAzure(r); }
 
 // Media dos ultimos 3 meses (usada como referencia em varios cards) — so' cobre campos
 // disponiveis em todos os meses (statusHistories so' fica no mes corrente, entao metricas
@@ -2390,12 +2407,12 @@ function statsForMonth(items) {
   // Desconsidera em TODOS os indicadores (nao so no SLA) os chamados reabertos INDEVIDAMENTE pela
   // integracao do Azure (reaberto em menos de 60min apos ja estar Resolvido/Fechado, sem acao
   // humana) — reaberturas legitimas (cliente/agente) continuam contando normalmente.
-  const validos = items.filter(r => !reaberturaIndevidaAzure(r));
+  const validos = items;
   const total = validos.length;
   const primeira = validos.filter(isPrimeiraResposta).length;
   const pctPrimeira = total ? Math.round(primeira / total * 100) : 0;
-  const comSla = validos.filter(r => r.slaSolutionDate && !aguardouOrgaoGovernamental(r));
-  const noPrazo = comSla.filter(r => parseDt(r.resolvedIn) <= parseDt(r.slaSolutionDate)).length;
+  const comSla = validos.filter(r => entraSla(r));
+  const noPrazo = comSla.filter(r => slaNoPrazo(r)).length;
   const pctSla = comSla.length ? Math.round(noPrazo / comSla.length * 100) : 0;
   const chats = validos.filter(r => r.origin === 24).length;
   const mttrH = avg(validos.filter(r => r.createdDate && r.resolvedIn).map(r => (parseDt(r.resolvedIn) - parseDt(r.createdDate)) / 3600000));
@@ -2554,8 +2571,8 @@ const META_AUTO_INDICADORES = {
   // e' so' os chamados com SLA definido (mesmo criterio do resto do painel), nao o total de chamados.
   'SLA de chamados por urgência': {
     tipo: 'pct', alvoPct: 95, rotulo: 'de SLA no prazo (todas urgencias)',
-    filtroDenominador: r => r.slaSolutionDate && !reaberturaIndevidaAzure(r) && !aguardouOrgaoGovernamental(r),
-    filtro: r => parseDt(r.resolvedIn) <= parseDt(r.slaSolutionDate),
+    filtroDenominador: r => entraSla(r),
+    filtro: r => slaNoPrazo(r),
   },
   // Indicadores de tempo do N2 — so' calculaveis pro MES CORRENTE (statusHistories/ownerHistories so'
   // sao mantidos pro mes atual, nao ha como calcular retroativo). Sem historico de meses anteriores
@@ -2647,7 +2664,7 @@ function calcularMetaAutomatica(colaborador, indicador, mesKey) {
   if (cfg.tipo === 'reabertura') {
     const todos = doColab();
     if (!todos.length) return null;
-    const reabertos = todos.filter(r => r.reopenedIn).length;
+    const reabertos = todos.filter(r => foiReaberto(r)).length;
     const pct = reabertos / todos.length * 100;
     const v = pct <= cfg.alvoPct ? 1 : cfg.alvoPct / pct;
     return { v, txt: pct.toFixed(1).replace('.', ',') + '%', j: `Automatico: ${reabertos} de ${todos.length} chamados resolvidos foram reabertos (${pct.toFixed(1).replace('.', ',')}%) — meta: no maximo ${cfg.alvoPct}%`, automatico: true };
@@ -2983,7 +3000,7 @@ function renderPainelTms() {
   if (!TMS.set.size) { el.style.display = 'none'; return; }
   const ab = TICKETS_TODOS.filter(t => TMS.eh(t.clientOrg));
   const hojeRes = RESOLVED_TODAY_TODOS.filter(r => TMS.eh(r.clientOrg));
-  const mesRes = (RESOLVED_MONTHS_RAW['0'] || []).filter(r => r.ownerTeam === 'Suporte' && !reaberturaIndevidaAzure(r) && TMS.eh(r.clientOrg));
+  const mesRes = (RESOLVED_MONTHS_RAW['0'] || []).filter(r => isSuporte(r) && TMS.eh(r.clientOrg));
   const novos = ab.filter(t => t.status === 'Novo').length;
   const emAt = ab.filter(t => /^Em atendimento/.test(t.status || '')).length;
   const aguard = ab.filter(t => t.status === 'Aguardando Cliente').length;
@@ -3170,7 +3187,7 @@ document.getElementById('gridBottom').innerHTML = `
 
 document.getElementById('gridHist').innerHTML = `
   <div class="panel">
-    <h2>SLA por categoria (resolvidos no mes)${exportButtonHtml("exportHistListToExcel(RESOLVED_MONTH.filter(r=>r.slaSolutionDate && !reaberturaIndevidaAzure(r) && !aguardouOrgaoGovernamental(r)), 'sla_por_categoria.txt')")}</h2>
+    <h2>SLA por categoria (resolvidos no mes)${exportButtonHtml("exportHistListToExcel(RESOLVED_MONTH.filter(r=>entraSla(r)), 'sla_por_categoria.txt')")}</h2>
     <div class="panel-sub">${totalSlaNoPrazo} de ${totalComSla} chamados resolvidos este mes com SLA definido foram resolvidos dentro do prazo (${pctSlaNoPrazoGeral}%)</div>
     <div class="sla-cat-row head"><div>Categoria</div><div>Resolvidos</div><div>No prazo</div><div>% no prazo</div></div>
     ${slaCategoriasOrdenadas.map(([cat, v]) => {
@@ -3374,7 +3391,7 @@ function renderHistoricoMes(clienteFiltro) {
   const pctPrimeiraRespostaMes = resolvidosMes ? Math.round(resolvidosPrimeiraRespostaMes / resolvidosMes * 100) : 0;
 
   const slaPorCategoria = {};
-  RESOLVED_MONTH.filter(r => r.slaSolutionDate && !reaberturaIndevidaAzure(r) && !aguardouOrgaoGovernamental(r)).forEach(r => {
+  RESOLVED_MONTH.filter(r => entraSla(r)).forEach(r => {
     const cat = r.category || 'Sem categoria';
     if (!slaPorCategoria[cat]) slaPorCategoria[cat] = { total: 0, noPrazo: 0 };
     slaPorCategoria[cat].total++;
@@ -3439,7 +3456,7 @@ function renderHistoricoMes(clienteFiltro) {
 
   document.getElementById('gridHist').innerHTML = `
     <div class="panel">
-      <h2>SLA por categoria (resolvidos no mes)${exportButtonHtml("exportHistListToExcel(RESOLVED_MONTH.filter(r=>r.slaSolutionDate && !reaberturaIndevidaAzure(r) && !aguardouOrgaoGovernamental(r)), 'sla_por_categoria.txt')")}</h2>
+      <h2>SLA por categoria (resolvidos no mes)${exportButtonHtml("exportHistListToExcel(RESOLVED_MONTH.filter(r=>entraSla(r)), 'sla_por_categoria.txt')")}</h2>
       <div class="panel-sub">${totalSlaNoPrazo} de ${totalComSla} chamados resolvidos este mes com SLA definido foram resolvidos dentro do prazo (${pctSlaNoPrazoGeral}%)${filtroSufixo}</div>
       <div class="sla-cat-row head"><div>Categoria</div><div>Resolvidos</div><div>No prazo</div><div>% no prazo</div></div>
       ${slaCategoriasOrdenadas.map(([cat, v]) => {
@@ -3509,10 +3526,10 @@ function computeIndicadores(items) {
   const mttrH = avg(comTempo);
   // So exclui do SLA os chamados reabertos INDEVIDAMENTE (integracao do Azure, apos ja estarem
   // Resolvido/Fechado) — reaberturas legitimas (cliente/agente) continuam contando normalmente.
-  const comSla = items.filter(r => r.slaSolutionDate && !reaberturaIndevidaAzure(r) && !aguardouOrgaoGovernamental(r));
-  const noPrazo = comSla.filter(r => parseDt(r.resolvedIn) <= parseDt(r.slaSolutionDate)).length;
+  const comSla = items.filter(r => entraSla(r));
+  const noPrazo = comSla.filter(r => slaNoPrazo(r)).length;
   const pctSla = comSla.length ? Math.round(noPrazo / comSla.length * 100) : null;
-  const reincidencia = items.filter(r => r.reopenedIn).length;
+  const reincidencia = items.filter(r => foiReaberto(r)).length;
   const pctReincidencia = total ? Math.round(reincidencia / total * 100) : 0;
   return { total, mttrH, pctSla, comSlaLength: comSla.length, reincidencia, pctReincidencia };
 }
@@ -3840,7 +3857,7 @@ function setReuniaoMensalModo(modo) {
 // Tempo medio de atendimento de um recorte (criacao -> resolucao, em horas) — mesmo criterio da
 // coluna "Tempo medio de atendimento" da tabela: ignora so' a reabertura indevida do Azure.
 function mttrDoRecorte(items) {
-  const validos = items.filter(r => !reaberturaIndevidaAzure(r) && r.createdDate && r.resolvedIn);
+  const validos = items.filter(r => r.createdDate && r.resolvedIn);
   return { mttrH: avg(validos.map(r => (parseDt(r.resolvedIn) - parseDt(r.createdDate)) / 3600000)), n: validos.length };
 }
 // Pesquisa de satisfacao do CHAMADO (Movidesk): resposta 'positiva' conforme o tipo — satisfeito (1),
@@ -3870,7 +3887,7 @@ function felNecessarias(p, n) { return Math.max(0, 19 * n - 20 * p); }
 // ordena os chamados avaliados do mais rapido ao mais lento e acha o maior corte em que o acumulado ainda e' >= 95% (minimo de 5
 // respostas). E' uma estimativa com os dados do ano. Sem corte = null.
 function tempoMetaFelicidade(items) {
-  const pares = items.filter(r => r.createdDate && r.resolvedIn && !reaberturaIndevidaAzure(r) && pesquisaPorChamado(r.id) && respostaPositiva(pesquisaPorChamado(r.id)[1], pesquisaPorChamado(r.id)[2]) !== null)
+  const pares = items.filter(r => r.createdDate && r.resolvedIn && pesquisaPorChamado(r.id) && respostaPositiva(pesquisaPorChamado(r.id)[1], pesquisaPorChamado(r.id)[2]) !== null)
     .map(r => ({ h: (parseDt(r.resolvedIn) - parseDt(r.createdDate)) / 3600000, p: respostaPositiva(pesquisaPorChamado(r.id)[1], pesquisaPorChamado(r.id)[2]) }))
     .sort((a, b) => a.h - b.h);
   // cortes de tempo em horas (1h ... 30 dias): vale o MAIOR corte com pelo menos 8 chamados avaliados ate ele e >= 95% de positivas
@@ -3885,8 +3902,8 @@ function tempoMetaFelicidade(items) {
 // Misturando p no prazo: p*x + (1-p)*y = 95%  =>  p = (95 - y) / (x - y). So' existe se x >= 95 (no prazo o cliente fica feliz);
 // senao o prazo, sozinho, nao leva a 95%. Minimo de 3 chamados em cada grupo.
 function slaMetaFelicidade(items) {
-  const av = items.filter(r => r.slaSolutionDate && r.resolvedIn && !reaberturaIndevidaAzure(r) && !aguardouOrgaoGovernamental(r) && pesquisaPorChamado(r.id) && respostaPositiva(pesquisaPorChamado(r.id)[1], pesquisaPorChamado(r.id)[2]) !== null);
-  const dentro = av.filter(r => parseDt(r.resolvedIn) <= parseDt(r.slaSolutionDate)), fora = av.filter(r => parseDt(r.resolvedIn) > parseDt(r.slaSolutionDate));
+  const av = items.filter(r => entraSla(r) && pesquisaPorChamado(r.id) && respostaPositiva(pesquisaPorChamado(r.id)[1], pesquisaPorChamado(r.id)[2]) !== null);
+  const dentro = av.filter(r => slaNoPrazo(r)), fora = av.filter(r => !slaNoPrazo(r));
   const taxa = arr => arr.filter(r => respostaPositiva(pesquisaPorChamado(r.id)[1], pesquisaPorChamado(r.id)[2])).length / arr.length * 100;
   if (dentro.length < 3) return null;
   const x = taxa(dentro), y = fora.length >= 3 ? taxa(fora) : null;
@@ -3896,7 +3913,7 @@ function slaMetaFelicidade(items) {
 }
 // Quando nenhum corte de tempo chega a 95%, mostra o teto: a melhor faixa de tempo (>= 8 avaliados) e o % de felizes nela.
 function tetoTempoFelicidade(items) {
-  const pares = items.filter(r => r.createdDate && r.resolvedIn && !reaberturaIndevidaAzure(r) && pesquisaPorChamado(r.id) && respostaPositiva(pesquisaPorChamado(r.id)[1], pesquisaPorChamado(r.id)[2]) !== null)
+  const pares = items.filter(r => r.createdDate && r.resolvedIn && pesquisaPorChamado(r.id) && respostaPositiva(pesquisaPorChamado(r.id)[1], pesquisaPorChamado(r.id)[2]) !== null)
     .map(r => ({ h: (parseDt(r.resolvedIn) - parseDt(r.createdDate)) / 3600000, p: respostaPositiva(pesquisaPorChamado(r.id)[1], pesquisaPorChamado(r.id)[2]) }));
   let teto = null;
   [1, 2, 4, 8, 12, 24, 36, 48, 72, 96, 120, 168, 240, 360, 720].forEach(c => {
@@ -3972,11 +3989,11 @@ function metaMediasFelicidade(pts, itensAno) {
 }
 // Base de comparacao: os chamados em que o cliente FICOU FELIZ (resposta positiva) — tempo medio de atendimento deles e % que saiu no prazo.
 function felizesDoRecorte(items) {
-  const av = items.filter(r => r.createdDate && r.resolvedIn && !reaberturaIndevidaAzure(r) && pesquisaPorChamado(r.id) && respostaPositiva(pesquisaPorChamado(r.id)[1], pesquisaPorChamado(r.id)[2]) === true);
+  const av = items.filter(r => r.createdDate && r.resolvedIn && pesquisaPorChamado(r.id) && respostaPositiva(pesquisaPorChamado(r.id)[1], pesquisaPorChamado(r.id)[2]) === true);
   if (!av.length) return null;
   const hs = av.map(r => (parseDt(r.resolvedIn) - parseDt(r.createdDate)) / 3600000);
-  const comSla = av.filter(r => r.slaSolutionDate && !aguardouOrgaoGovernamental(r));
-  const no = comSla.filter(r => parseDt(r.resolvedIn) <= parseDt(r.slaSolutionDate)).length;
+  const comSla = av.filter(r => entraSla(r));
+  const no = comSla.filter(r => slaNoPrazo(r)).length;
   return { h: avg(hs), n: av.length, sla: comSla.length ? Math.round(no / comSla.length * 100) : null };
 }
 function metaFelicidade(items) { const t = tempoMetaFelicidade(items); return { t: t, s: slaMetaFelicidade(items), tt: t ? null : tetoTempoFelicidade(items), fe: felizesDoRecorte(items) }; }
@@ -3996,8 +4013,8 @@ function npsDosMeses(yms) {
            media: sel.reduce((a, r) => a + r.s, 0) / sel.length };
 }
 function slaDoRecorte(items) {
-  const comSla = items.filter(r => r.slaSolutionDate && !reaberturaIndevidaAzure(r) && !aguardouOrgaoGovernamental(r));
-  const noPrazo = comSla.filter(r => parseDt(r.resolvedIn) <= parseDt(r.slaSolutionDate)).length;
+  const comSla = items.filter(r => entraSla(r));
+  const noPrazo = comSla.filter(r => slaNoPrazo(r)).length;
   return { pct: comSla.length ? Math.round(noPrazo / comSla.length * 100) : null, noPrazo, comSla: comSla.length };
 }
 let reuniaoMensalInited = false;
@@ -4357,7 +4374,7 @@ function initReuniaoMensal() {
     REUNIAO_MENSAL_CATEGORIAS.forEach(c => { pesqPorCategoria[c] = pesquisaDoRecorte(items.filter(r => (r.category || 'Sem categoria') === c)); });
     const pesqOutros = pesquisaDoRecorte(items.filter(r => REUNIAO_MENSAL_CATEGORIAS.indexOf(r.category || 'Sem categoria') === -1));
     const tempoOutros = mttrDoRecorte(items.filter(r => REUNIAO_MENSAL_CATEGORIAS.indexOf(r.category || 'Sem categoria') === -1));
-    const reabertos = items.filter(r => r.reopenedIn).length;
+    const reabertos = items.filter(r => foiReaberto(r)).length;
     const nps = npsDosMeses([MONTH_YM[k]]);
     const pesquisa = pesquisaDoRecorte(items);
     return { mesKey: k, label: MONTH_LABELS[k], reabertos, pctReaberturas: total ? reabertos / total * 100 : null, nps, pesquisa, slaPorCategoria, slaOutros, tempoPorCategoria, tempoOutros, pesqPorCategoria, pesqOutros, porCategoria, outros, total, pctDuvidas, reducaoDuvidas: reducaoDuvidas(pctDuvidas), pctSla: statsEmiteai.pctSla, pctSlaSuporte: statsSuporte.pctSla, mttrH: statsTempo.mttrH, pctPrimeira: stats.pctPrimeira, atendidosSuporte: stats.total };
@@ -4383,7 +4400,7 @@ function initReuniaoMensal() {
   const statsGeral = statsForMonth(todosItensPeriodo);
   const statsGeralTempo = statsForMonth(todosItensPeriodo.filter(r => CATEGORIAS_EXCLUIDAS_TEMPO_TOTAL.indexOf(r.category || 'Sem categoria') === -1));
   const statsGeralEmiteai = statsForMonth(todosItensPeriodo.filter(r => CATEGORIAS_EXCLUIDAS_SLA_EMITEAI.indexOf(r.category || 'Sem categoria') === -1));
-  const reabertosGeral = todosItensPeriodo.filter(r => r.reopenedIn).length;
+  const reabertosGeral = todosItensPeriodo.filter(r => foiReaberto(r)).length;
   const pesquisaGeral = pesquisaDoRecorte(todosItensPeriodo);
   const npsGeral = npsDosMeses(linhas.map(l => MONTH_YM[l.mesKey]));
   const pctReaberturasGeral = todosItensPeriodo.length ? reabertosGeral / todosItensPeriodo.length * 100 : null;
@@ -4723,7 +4740,7 @@ function openModalReuniaoMensalPrimeiraResposta(mesKey) {
   renderPainelExecutivo(`Resolvidos c/ 1a resposta — ${labelReuniaoMensalMes(mesKey)}`, items);
 }
 function openModalReuniaoMensalReaberturas(mesKey) {
-  const items = itensReuniaoMensalPorMes(mesKey).filter(r => r.reopenedIn);
+  const items = itensReuniaoMensalPorMes(mesKey).filter(r => foiReaberto(r));
   renderPainelExecutivo(`Chamados reabertos — ${labelReuniaoMensalMes(mesKey)}`, items);
 }
 function openModalReuniaoMensalPesquisa(mesKey) {
@@ -4733,7 +4750,7 @@ function openModalReuniaoMensalSla(mesKey, escopo) {
   let items = itensReuniaoMensalPorMes(mesKey);
   if (escopo === 'suporte') items = items.filter(r => CATEGORIAS_EXCLUIDAS_SLA_SUPORTE.indexOf(r.category || 'Sem categoria') === -1);
   else items = items.filter(r => CATEGORIAS_EXCLUIDAS_SLA_EMITEAI.indexOf(r.category || 'Sem categoria') === -1);
-  items = items.filter(r => r.slaSolutionDate && !reaberturaIndevidaAzure(r) && !aguardouOrgaoGovernamental(r));
+  items = items.filter(r => entraSla(r));
   const escopoLabel = escopo === 'suporte' ? 'Suporte' : 'EmiteAi';
   renderPainelExecutivo(`Chamados considerados no SLA ${escopoLabel} — ${labelReuniaoMensalMes(mesKey)}`, items);
 }
@@ -5524,8 +5541,8 @@ function renderGbIndicadores(todas, por) {
   // por mes: bugs resolvidos, % no prazo (com SLA) e tempo medio
   const meses = Object.keys(MONTH_YM).sort((a, b) => Number(b) - Number(a)).map(k => {
     const its = (RESOLVED_MONTHS[k] || []).filter(r => r.category === 'Bug');
-    const comSla = its.filter(r => r.slaSolutionDate && r.resolvedIn);
-    const ok = comSla.filter(r => parseDt(r.resolvedIn) <= parseDt(r.slaSolutionDate)).length;
+    const comSla = its.filter(entraSla);
+    const ok = comSla.filter(slaNoPrazo).length;
     const tempos = its.filter(r => r.createdDate && r.resolvedIn).map(r => (parseDt(r.resolvedIn) - parseDt(r.createdDate)) / 864e5);
     return `<tr><td>${MONTH_LABELS[k]}</td><td style="text-align:right;">${its.length}</td><td style="text-align:right;">${comSla.length ? Math.round(ok / comSla.length * 100) + '%' : '–'}</td><td style="text-align:right;">${gmFmtN(gmMedia(tempos))}</td></tr>`;
   }).join('');
@@ -5581,8 +5598,8 @@ function hmlGraficoMensal(cat) {
   Object.keys(MONTH_YM).forEach(k => {
     const its = (RESOLVED_MONTHS[k] || []).filter(r => r.category === cat), ym = MONTH_YM[k];
     res[ym] = its.length;
-    const cs = its.filter(r => r.slaSolutionDate && r.resolvedIn);
-    prazo[ym] = cs.length ? Math.round(cs.filter(r => parseDt(r.resolvedIn) <= parseDt(r.slaSolutionDate)).length / cs.length * 100) + '%' : '–';
+    const cs = its.filter(entraSla);
+    prazo[ym] = cs.length ? Math.round(cs.filter(slaNoPrazo).length / cs.length * 100) + '%' : '–';
   });
   const yms = Array.from(new Set(Object.keys(abertas).concat(Object.keys(res)))).sort().filter(ym => ym >= '2025-07').slice(-12);
   const series = [{nome: 'Resolvidas no mês', cor: 'var(--navy)', v: yms.map(y => res[y] || 0)}];
@@ -6590,7 +6607,7 @@ function hfbAlcancadas(t) {
 function hdDia(iso) { const d = parseDt(iso); return d ? brasiliaDateStr(d) : null; }
 function hdDados() {
   const cli = (document.getElementById('selClienteHistorico') || {}).value || '';
-  const ok = r => r && r.ownerTeam === 'Suporte' && (!cli || r.clientOrg === cli);
+  const ok = r => r && isSuporte(r) && (!cli || r.clientOrg === cli);
   const criados = {}, resolvidos = {}, vistosCri = new Set();
   const contaCriado = r => { const k = String(r.protocol || r.id); if (vistosCri.has(k)) return; vistosCri.add(k); const d = hdDia(r.createdDate); if (d) criados[d] = (criados[d] || 0) + 1; };
   Object.keys(RESOLVED_MONTHS).forEach(m => (RESOLVED_MONTHS[m] || []).forEach(r => { if (!ok(r)) return; contaCriado(r); const d = hdDia(r.resolvidoEm || r.resolvedIn); if (d) resolvidos[d] = (resolvidos[d] || 0) + 1; }));
@@ -7739,7 +7756,7 @@ function fvBase() {
   if (FV_T) return FV_T;
   const m = new Map();
   const add = t => {
-    const id = String(t.id); if (m.has(id) || t.ownerTeam !== 'Suporte') return;
+    const id = String(t.id); if (m.has(id) || !isSuporte(t)) return;
     const cd = fvBrt(t.createdDate); if (!cd || cd < '2026-01-01') return;
     const txt = fvNorm(t.subject).replace(/[^a-z0-9\- ]+/g, ' '), cli = t.clientOrg || 'Sem cliente';
     m.set(id, { id: id, protocolo: t.protocol, assunto: t.subject || '', cat: t.category || 'Sem categoria', cli: cli, key: fvKey(cli), ym: cd.slice(0, 7), cd: cd, status: t.status, tipo: fvClasse(FV_TIPOS, txt), tema: fvClasse(FV_TEMAS, txt) });
