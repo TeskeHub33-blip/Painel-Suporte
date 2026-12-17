@@ -1150,7 +1150,7 @@ html.tv #tabLive #gridChatsLive { flex: 1 1 auto; }
     <div class="kpi-row" id="kpiRowHistBugMedia" style="grid-template-columns: repeat(3, 1fr);"></div>
     <div class="panel-sub" style="margin: 12px 0 4px 2px; text-transform: uppercase; letter-spacing: 0.4px; color: var(--text-dim); font-weight: 700;">Ciclo de vida do Bug — urgencia Alta</div>
     <div class="kpi-row" id="kpiRowHistBugAlta" style="grid-template-columns: repeat(3, 1fr);"></div>
-    <div class="panel" id="histDiario" style="margin-top: 18px;"><div class="hd-topo"><div><h2>Chamados abertos e resolvidos por dia</h2><div class="panel-sub">Abertos = chamados criados no dia. Resolvidos = chamados que passaram para Resolvido no dia (fechamento automático sem resolução não conta). Time Suporte, sem cancelados, e segue o filtro de cliente desta aba. Saldo positivo significa que a fila cresceu naquele dia.</div></div><div style="display:flex; gap:10px; align-items:center;"><span class="seg-toggle" id="hdTipoToggle" role="group" aria-label="Tipo de gráfico"><button type="button" class="active" data-t="linhas" onclick="hdMudaTipo('linhas')">Linhas</button><button type="button" data-t="barras" onclick="hdMudaTipo('barras')">Barras</button></span><select id="hdPeriodo" class="itil-select" title="Período" style="max-width:200px; font-size:12px; padding:4px 8px;"></select></div></div><div id="hdCorpo"></div></div>
+    <div class="panel" id="histDiario" style="margin-top: 18px;"><div class="hd-topo"><div><h2>Chamados abertos e resolvidos por dia</h2><div class="panel-sub">Abertos = chamados criados no dia. Resolvidos = chamados resolvidos no dia (inclui os fechados por falta de resposta do cliente, na data do fechamento). Time Suporte, sem cancelados diretos (cancelado que já tinha sido resolvido conta), e segue o filtro de cliente desta aba. Saldo positivo significa que a fila cresceu naquele dia.</div></div><div style="display:flex; gap:10px; align-items:center;"><span class="seg-toggle" id="hdTipoToggle" role="group" aria-label="Tipo de gráfico"><button type="button" class="active" data-t="linhas" onclick="hdMudaTipo('linhas')">Linhas</button><button type="button" data-t="barras" onclick="hdMudaTipo('barras')">Barras</button></span><select id="hdPeriodo" class="itil-select" title="Período" style="max-width:200px; font-size:12px; padding:4px 8px;"></select></div></div><div id="hdCorpo"></div></div>
     <div class="grid" id="gridHist" style="grid-template-columns: 1fr 1fr; margin-top: 18px;"></div>
   </div>
 
@@ -1467,7 +1467,7 @@ const MONTH_YM = __DADOS.month_ym;
 // Historico (resolvidos por tecnico, SLA, indicadores) considera somente o time de Suporte
 const RESOLVED_TODAY_TODOS = (__DADOS.resolved).filter(r => r.ownerTeam === 'Suporte');
 const RESOLVED_TODAY = RESOLVED_TODAY_TODOS.filter(r => !TMS.foraAbertos(r.clientOrg));
-const RESOLVED_MONTH_ALL = (__DADOS.resolved_month).filter(r => r.ownerTeam === 'Suporte' && r.status !== 'Cancelado' && !reaberturaIndevidaAzure(r) && !TMS.foraHist(r.clientOrg));
+const RESOLVED_MONTH_ALL = (__DADOS.resolved_month).filter(r => r.ownerTeam === 'Suporte' && !reaberturaIndevidaAzure(r) && !TMS.foraHist(r.clientOrg));
 // RESOLVED_MONTH e chatsMes ficam mutaveis (let) porque a aba Historico pode filtrar por cliente
 // e reatribui-los em renderHistoricoMes() — assim os modais de drill-down (openModalHist*) sempre
 // refletem o filtro de cliente atualmente selecionado.
@@ -1489,7 +1489,7 @@ const GOV_ACTIONS_BY_ID = __DADOS.gov_actions_by_id;
 // Mensal) partem de RESOLVED_MONTHS — um unico lugar garante consistencia.
 const RESOLVED_MONTHS = {};
 Object.keys(RESOLVED_MONTHS_RAW).forEach(k => {
-  RESOLVED_MONTHS[k] = RESOLVED_MONTHS_RAW[k].filter(r => r.ownerTeam === 'Suporte' && r.status !== 'Cancelado' && !reaberturaIndevidaAzure(r) && !TMS.foraHist(r.clientOrg));
+  RESOLVED_MONTHS[k] = RESOLVED_MONTHS_RAW[k].filter(r => r.ownerTeam === 'Suporte' && !reaberturaIndevidaAzure(r) && !TMS.foraHist(r.clientOrg));
 });
 // Chaves dos 3 meses mais recentes (menor offset = mais recente) — usado so' pelas baselines de
 // meta "media dos ultimos 3 meses" (One-on-One/Gamificacao antigo), que devem continuar sendo
@@ -2983,7 +2983,7 @@ function renderPainelTms() {
   if (!TMS.set.size) { el.style.display = 'none'; return; }
   const ab = TICKETS_TODOS.filter(t => TMS.eh(t.clientOrg));
   const hojeRes = RESOLVED_TODAY_TODOS.filter(r => TMS.eh(r.clientOrg));
-  const mesRes = (RESOLVED_MONTHS_RAW['0'] || []).filter(r => r.ownerTeam === 'Suporte' && r.status !== 'Cancelado' && !reaberturaIndevidaAzure(r) && TMS.eh(r.clientOrg));
+  const mesRes = (RESOLVED_MONTHS_RAW['0'] || []).filter(r => r.ownerTeam === 'Suporte' && !reaberturaIndevidaAzure(r) && TMS.eh(r.clientOrg));
   const novos = ab.filter(t => t.status === 'Novo').length;
   const emAt = ab.filter(t => /^Em atendimento/.test(t.status || '')).length;
   const aguard = ab.filter(t => t.status === 'Aguardando Cliente').length;
@@ -6590,7 +6590,7 @@ function hfbAlcancadas(t) {
 function hdDia(iso) { const d = parseDt(iso); return d ? brasiliaDateStr(d) : null; }
 function hdDados() {
   const cli = (document.getElementById('selClienteHistorico') || {}).value || '';
-  const ok = r => r && r.ownerTeam === 'Suporte' && r.status !== 'Cancelado' && (!cli || r.clientOrg === cli);
+  const ok = r => r && r.ownerTeam === 'Suporte' && (!cli || r.clientOrg === cli);
   const criados = {}, resolvidos = {}, vistosCri = new Set();
   const contaCriado = r => { const k = String(r.protocol || r.id); if (vistosCri.has(k)) return; vistosCri.add(k); const d = hdDia(r.createdDate); if (d) criados[d] = (criados[d] || 0) + 1; };
   Object.keys(RESOLVED_MONTHS).forEach(m => (RESOLVED_MONTHS[m] || []).forEach(r => { if (!ok(r)) return; contaCriado(r); const d = hdDia(r.resolvidoEm || r.resolvedIn); if (d) resolvidos[d] = (resolvidos[d] || 0) + 1; }));
