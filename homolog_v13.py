@@ -30,7 +30,7 @@ V13_JS = r"""
 function hdDia(iso) { const d = parseDt(iso); return d ? brasiliaDateStr(d) : null; }
 function hdDados() {
   const cli = (document.getElementById('selClienteHistorico') || {}).value || '';
-  const ok = r => r && r.ownerTeam === 'Suporte' && r.status !== 'Cancelado' && (!cli || r.clientOrg === cli);
+  const ok = r => r && r.ownerTeam === 'Suporte' && (!cli || r.clientOrg === cli);
   const criados = {}, resolvidos = {}, vistosCri = new Set();
   const contaCriado = r => { const k = String(r.protocol || r.id); if (vistosCri.has(k)) return; vistosCri.add(k); const d = hdDia(r.createdDate); if (d) criados[d] = (criados[d] || 0) + 1; };
   Object.keys(RESOLVED_MONTHS).forEach(m => (RESOLVED_MONTHS[m] || []).forEach(r => { if (!ok(r)) return; contaCriado(r); const d = hdDia(r.resolvidoEm || r.resolvedIn); if (d) resolvidos[d] = (resolvidos[d] || 0) + 1; }));
@@ -100,7 +100,7 @@ function hdMudaTipo(t) { hdTipo = t; hdRender(); }
 
 def aplicar_v13(html):
     painel = ('<div class="panel" id="histDiario" style="margin-top: 18px;"><div class="hd-topo"><div><h2>Chamados abertos e resolvidos por dia</h2>'
-              '<div class="panel-sub">Abertos = chamados criados no dia. Resolvidos = chamados resolvidos no dia (inclui os fechados por falta de resposta do cliente, na data do fechamento). Time Suporte, sem cancelados, e segue o filtro de cliente desta aba. '
+              '<div class="panel-sub">Abertos = chamados criados no dia. Resolvidos = chamados resolvidos no dia (inclui os fechados por falta de resposta do cliente, na data do fechamento). Time Suporte, sem cancelados diretos (cancelado que já tinha sido resolvido conta), e segue o filtro de cliente desta aba. '
               'Saldo positivo significa que a fila cresceu naquele dia.</div></div>'
               '<div style="display:flex; gap:10px; align-items:center;"><span class="seg-toggle" id="hdTipoToggle" role="group" aria-label="Tipo de gráfico"><button type="button" class="active" data-t="linhas" onclick="hdMudaTipo(\'linhas\')">Linhas</button><button type="button" data-t="barras" onclick="hdMudaTipo(\'barras\')">Barras</button></span>'
               '<select id="hdPeriodo" class="itil-select" title="Período" style="max-width:200px; font-size:12px; padding:4px 8px;"></select></div></div>'

@@ -377,6 +377,10 @@ def first_resolution_month(ticket):
         # NUNCA passou por 'Resolvido': foi FECHADO direto (99% vindo de 'Aguardando Cliente', cliente sem
         # resposta). Regra do usuario: conta como resolvido, na data do 1o fechamento.
         dt_str = sorted(h['changedDate'] for h in hist if h.get('status') == 'Fechado' and h.get('changedDate'))[0]
+    elif ticket.get('status') == 'Cancelado' and hist:
+        # Cancelado DIRETO (nunca passou por Resolvido nem Fechado): nao e' resolucao. Cancelado que ja tinha
+        # sido resolvido antes entra normalmente (cai no 1o ramo).
+        return None
     elif ticket.get('resolvedIn'):
         dt_str = ticket['resolvedIn']  # fallback so' quando nao ha statusHistories nenhum
     else:
@@ -695,6 +699,8 @@ def main():
         if not hs:
             return True  # sem historico: mantem o comportamento antigo
         ini = f"{today_str}T00:00:00"
+        if t.get('status') == 'Cancelado' and not any(h.get('status') in ('Resolvido', 'Fechado') for h in hs):
+            return False  # cancelado direto nao e' resolucao
         if any(h.get('status') == 'Resolvido' for h in hs):
             return any(h.get('status') == 'Resolvido' and (h.get('changedDate') or '') >= ini for h in hs)
         return any(h.get('status') == 'Fechado' and (h.get('changedDate') or '') >= ini for h in hs)

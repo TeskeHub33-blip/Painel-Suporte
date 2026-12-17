@@ -1065,7 +1065,7 @@ const MONTH_YM = {DATA_REF['month_ym']};
 // Historico (resolvidos por tecnico, SLA, indicadores) considera somente o time de Suporte
 const RESOLVED_TODAY_TODOS = ({DATA_REF['resolved']}).filter(r => r.ownerTeam === 'Suporte');
 const RESOLVED_TODAY = RESOLVED_TODAY_TODOS.filter(r => !TMS.foraAbertos(r.clientOrg));
-const RESOLVED_MONTH_ALL = ({DATA_REF['resolved_month']}).filter(r => r.ownerTeam === 'Suporte' && r.status !== 'Cancelado' && !reaberturaIndevidaAzure(r) && !TMS.foraHist(r.clientOrg));
+const RESOLVED_MONTH_ALL = ({DATA_REF['resolved_month']}).filter(r => r.ownerTeam === 'Suporte' && !reaberturaIndevidaAzure(r) && !TMS.foraHist(r.clientOrg));
 // RESOLVED_MONTH e chatsMes ficam mutaveis (let) porque a aba Historico pode filtrar por cliente
 // e reatribui-los em renderHistoricoMes() — assim os modais de drill-down (openModalHist*) sempre
 // refletem o filtro de cliente atualmente selecionado.
@@ -1087,7 +1087,7 @@ const GOV_ACTIONS_BY_ID = {DATA_REF['gov_actions_by_id']};
 // Mensal) partem de RESOLVED_MONTHS — um unico lugar garante consistencia.
 const RESOLVED_MONTHS = {{}};
 Object.keys(RESOLVED_MONTHS_RAW).forEach(k => {{
-  RESOLVED_MONTHS[k] = RESOLVED_MONTHS_RAW[k].filter(r => r.ownerTeam === 'Suporte' && r.status !== 'Cancelado' && !reaberturaIndevidaAzure(r) && !TMS.foraHist(r.clientOrg));
+  RESOLVED_MONTHS[k] = RESOLVED_MONTHS_RAW[k].filter(r => r.ownerTeam === 'Suporte' && !reaberturaIndevidaAzure(r) && !TMS.foraHist(r.clientOrg));
 }});
 // Chaves dos 3 meses mais recentes (menor offset = mais recente) — usado so' pelas baselines de
 // meta "media dos ultimos 3 meses" (One-on-One/Gamificacao antigo), que devem continuar sendo
@@ -2581,7 +2581,7 @@ function renderPainelTms() {{
   if (!TMS.set.size) {{ el.style.display = 'none'; return; }}
   const ab = TICKETS_TODOS.filter(t => TMS.eh(t.clientOrg));
   const hojeRes = RESOLVED_TODAY_TODOS.filter(r => TMS.eh(r.clientOrg));
-  const mesRes = (RESOLVED_MONTHS_RAW['0'] || []).filter(r => r.ownerTeam === 'Suporte' && r.status !== 'Cancelado' && !reaberturaIndevidaAzure(r) && TMS.eh(r.clientOrg));
+  const mesRes = (RESOLVED_MONTHS_RAW['0'] || []).filter(r => r.ownerTeam === 'Suporte' && !reaberturaIndevidaAzure(r) && TMS.eh(r.clientOrg));
   const novos = ab.filter(t => t.status === 'Novo').length;
   const emAt = ab.filter(t => /^Em atendimento/.test(t.status || '')).length;
   const aguard = ab.filter(t => t.status === 'Aguardando Cliente').length;
