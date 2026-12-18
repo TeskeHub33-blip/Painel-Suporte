@@ -2894,9 +2894,10 @@ function mediaEquipe(periodoKey, tier) {
   const items = RESOLVED_MONTHS[periodoKey] || [];
   const tecnicos = Array.from(new Set(items.map(r => r.ownerName).filter(Boolean))).filter(t => tierDoTecnico(t) === tier);
   const porTecnico = tecnicos.map(t => {
-    const seus = items.filter(r => r.ownerName === t);
+    const seus = tecItens(items, t);
     const ind = computeIndicadores(seus);
-    const pctPrimeira = seus.length ? Math.round(seus.filter(isPrimeiraResposta).length / seus.length * 100) : null;
+    const seusRes = tecBase(seus);
+    const pctPrimeira = seusRes.length ? Math.round(seusRes.filter(isPrimeiraResposta).length / seusRes.length * 100) : null;
     return { ...ind, pctPrimeira };
   });
   return {
@@ -2914,9 +2915,10 @@ function mediaEquipe(periodoKey, tier) {
 function oneOnOneEvolucaoHtml(tecnico) {
   const keys = Object.keys(MONTH_LABELS).sort((a,b) => Number(a) - Number(b));
   const linhas = keys.map(k => {
-    const items = (RESOLVED_MONTHS[k] || []).filter(r => r.ownerName === tecnico);
+    const items = tecItens(RESOLVED_MONTHS[k] || [], tecnico);
     const ind = computeIndicadores(items);
-    const pctPrimeira = items.length ? Math.round(items.filter(isPrimeiraResposta).length / items.length * 100) : null;
+    const itensRes = tecBase(items);
+    const pctPrimeira = itensRes.length ? Math.round(itensRes.filter(isPrimeiraResposta).length / itensRes.length * 100) : null;
     return { key: k, label: MONTH_LABELS[k], ...ind, pctPrimeira };
   });
   if (!linhas.some(l => l.total > 0)) {
@@ -2936,9 +2938,10 @@ function oneOnOneEvolucaoHtml(tecnico) {
 // quanto na Gamificacao para calcular a meta de 10% de melhoria.
 function indicadoresTecnico3Meses(tecnico) {
   const porMesRaw = ULTIMOS_3_KEYS.map(k => {
-    const items = (RESOLVED_MONTHS[k]||[]).filter(r => r.ownerName === tecnico);
+    const items = tecItens(RESOLVED_MONTHS[k]||[], tecnico);
     const ind = computeIndicadores(items);
-    const pctPrimeira = items.length ? Math.round(items.filter(isPrimeiraResposta).length / items.length * 100) : null;
+    const itensRes = tecBase(items);
+    const pctPrimeira = itensRes.length ? Math.round(itensRes.filter(isPrimeiraResposta).length / itensRes.length * 100) : null;
     return { ...ind, pctPrimeira, label: MONTH_LABELS[k].split('/')[0].slice(0,3) };
   });
   const comparativoTotal = porMesRaw.map(i => `${i.label}: ${i.total}`).join(' · ');
@@ -3575,6 +3578,10 @@ if (selClienteHistorico) {
 // ============================================================
 // Aba Clientes — Status Report (indicadores ITIL por mes/cliente)
 // ============================================================
+// Chamados de UM tecnico. Padrao: os que ele resolveu. (homolog_v28 troca por: tempo e prazo de acordo com o trecho em que o
+// chamado ficou no nome dele.) tecBase() tira os repassados (so' tempo/prazo), que nao contam como resolvidos por ele.
+function tecItens(items, nome) { return items.filter(r => r.ownerName === nome); }
+function tecBase(arr) { return arr; }
 function computeIndicadores(items) {
   const total = items.length;
   const comTempo = items.filter(r => r.createdDate && r.resolvedIn).map(r => (parseDt(r.resolvedIn) - parseDt(r.createdDate)) / 3600000);
@@ -8402,7 +8409,7 @@ function slLinhas(items, modo) {
       atraso = sla ? (NOW - sla) / 36e5 : null; quando = null;
       situ = atraso !== null && atraso > 0 ? 'vencido' : (sla && brasiliaDateStr(sla) === TODAY_STR ? 'hoje' : 'ok');
     }
-    return { r: r, id: r.id, prot: r.protocol, assunto: r.subject || '', cliente: r.clientOrg || 'Sem cliente', tecnico: r.ownerName || 'Sem analista',
+    return { r: r, id: r.id, prot: r.protocol, assunto: r.subject || '', cliente: r.clientOrg || 'Sem cliente', tecnico: (modo === 'res' && r.slaResp) || r.ownerName || 'Sem analista',
       equipe: r.ownerTeam || 'Sem equipe', categoria: r.category || 'Sem categoria', urgencia: r.urgency || 'Sem urgência', status: r.status || '',
       sla: sla, quando: quando, atraso: atraso, situ: situ, est: !!r.slaEstimado };
   });
@@ -8548,29 +8555,73 @@ function mbKcs(M) {
   const ateSet = m.reduce((a, x) => a + x.v, 0);
   return { meta: k.meta, total: k.total_atual != null ? k.total_atual : ateSet, mensal: m, ateSet: ateSet };
 }
+
+// Deflexao: reducao de chamados por emissao, acumulado do ano (YTD) contra o mesmo periodo de 2025.
+function mbDeflexao() {
+  const meta = (mbDados() && mbDados().deflexao && mbDados().deflexao.meta) || 10;
+  const ult = Object.keys((EMISSOES && EMISSOES.meses) || {}).filter(k => k.startsWith('2026-')).sort().map(k => Number(k.slice(5))).pop() || 0;
+  const NM = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+  const mk = (a, m) => a + '-' + String(m).padStart(2, '0');
+  const razao = o => (o.emissaoCompleta && o.chamadosCompleto && o.chamados > 0 && o.total > 0) ? o.chamados / (o.total / 1e6) : null; // chamados por milhao de documentos
+  const red = (r26, r25) => (r26 === null || r25 === null) ? null : 100 * (1 - r26 / r25);
+  const linhas = [];
+  for (let m = 1; m <= ult; m++) {
+    const a26 = agregaEmissoes([mk(2026, m)]), a25 = agregaEmissoes([mk(2025, m)]);
+    const y26 = agregaEmissoes(Array.from({ length: m }, (_, i) => mk(2026, i + 1))), y25 = agregaEmissoes(Array.from({ length: m }, (_, i) => mk(2025, i + 1)));
+    linhas.push({ mes: NM[m - 1], a26: a26, a25: a25, r26: razao(a26), r25: razao(a25), redMes: red(razao(a26), razao(a25)), y26: y26, y25: y25, ry26: razao(y26), ry25: razao(y25), redYtd: red(razao(y26), razao(y25)) });
+  }
+  const ok = linhas.filter(l => l.redYtd !== null);
+  return { meta: meta, linhas: linhas, ytd: ok.length ? ok[ok.length - 1].redYtd : null, ate: ok.length ? ok[ok.length - 1].mes : null };
+}
+// Meta de duvidas (-20pp vs baseline 61%), mes a mes e acumulado.
+function mbDuvidas() {
+  const ks = Object.keys(MONTH_YM).sort((a, b) => MONTH_YM[a].localeCompare(MONTH_YM[b])); let ac = 0;
+  const linhas = ks.map(k => { const its = RESOLVED_MONTHS[k] || []; if (!its.length) return null;
+    const d = its.filter(r => (r.category || 'Sem categoria') === 'Dúvida').length, pct = Math.round(d / its.length * 100), red = reducaoDuvidas(pct); ac += red;
+    return { label: MONTH_LABELS[k], n: its.length, d: d, pct: pct, red: red, ytd: ac }; }).filter(Boolean);
+  return { linhas: linhas, ytd: ac, meta: META_DUVIDAS_REDUCAO_ALVO_PCT, base: META_DUVIDAS_BASELINE_PCT };
+}
+function mbFita(arr, f) { return arr.map(x => esc(x.label || x.mes) + ' ' + f(x)).join(' · '); }
 function mbTile(cls, valor, rotulo, hint, onclick) {
   return '<div class="kpi ' + cls + '" tabindex="0" role="button" onclick="' + onclick + '" title="Clique para ver mês a mês"><div class="value">' + valor + '</div><div class="label">' + rotulo + '</div><div class="hint">' + hint + '</div></div>';
 }
 function renderMetasBonus() {
   const M = mbDados();
+  const elOld = document.getElementById('kpiReuniaoMensalMeta'); if (elOld) elOld.style.display = 'none';
   if (!M) return '<div class="panel-sub">Sem os indicadores do bônus nesta atualização (metas_bonus.json ausente).</div>';
-  const sla = mbSlaAno(), en = mbEnps(M), tn = mbTurn(M), kc = mbKcs(M);
+  const sla = mbSlaAno(), en = mbEnps(M), tn = mbTurn(M), kc = mbKcs(M), df = mbDeflexao(), dv = mbDuvidas();
   const metaS = M.sla.meta, metaE = M.enps.meta, metaT = M.turnover.meta;
   const cSla = sla.pct === null ? '' : (sla.pct >= metaS ? 'ok' : (sla.pct >= metaS - 5 ? 'warn' : 'danger'));
   const ult = sla.meses.length ? sla.meses[sla.meses.length - 1] : null;
   const falta = sla.pct === null ? '' : (sla.pct >= metaS ? 'meta batida no acumulado' : 'faltam ' + mbNum(metaS - sla.pct, 1) + ' pp no acumulado');
-  return '<div style="grid-column:1/-1; font-size:12px; color:var(--text3); margin:0 0 2px 2px;">Metas do bônus do Suporte — clique em um quadro para ver mês a mês. Fonte: SLA medido neste painel; e-NPS, turnover e KCS da planilha de metas do RH (atualizada em ' + esc(M.atualizado_em) + ').</div>' +
-    mbTile(kc.total >= kc.meta ? 'ok' : 'warn', mbNum(kc.total) + ' <span style="font-size:14px; font-weight:500;">/ ' + kc.meta + '</span>', 'Deflexão: artigos KCS publicados', Math.round(100 * kc.total / kc.meta) + '% da meta de ' + kc.meta + ' artigos', "mbDetalhe('kcs')") +
+  const sg = v => (v > 0 ? '+' : '') + mbNum(v, 1);
+  return '<div style="grid-column:1/-1; font-size:12px; color:var(--text3); margin:0 0 2px 2px;">Metas do bônus do Suporte — clique em um quadro para ver mês a mês. SLA, deflexão e dúvidas são medidos neste painel; e-NPS, turnover e KCS vêm da planilha de metas do RH (atualizada em ' + esc(M.atualizado_em) + ').</div>' +
+    mbTile(df.ytd === null ? '' : (df.ytd >= df.meta ? 'ok' : 'warn'), df.ytd === null ? '-' : sg(df.ytd) + '%', 'Deflexão: chamados por emissão (YTD) · meta ≥ ' + df.meta + '%', 'redução contra o mesmo período de 2025' + (df.ate ? ' · até ' + df.ate : ''), "mbDetalhe('defl')") +
+    mbTile(dv.ytd >= dv.meta ? 'ok' : (dv.ytd >= 0 ? 'warn' : 'danger'), dv.ytd + 'pp', 'Dúvidas: redução vs baseline ' + dv.base + '% · meta ' + dv.meta + 'pp', 'soma de ' + dv.linhas.length + ' mês(es) · ' + (dv.ytd >= dv.meta ? 'meta batida' : 'faltam ' + (dv.meta - dv.ytd) + 'pp'), "mbDetalhe('duv')") +
     mbTile(cSla, sla.pct === null ? '-' : mbNum(sla.pct, 1) + '%', 'SLA de atendimento (YTD) · meta ≥ ' + metaS + '%', (ult ? 'acumulado até ' + esc(ult.label) + ' · ' : '') + sla.no + ' de ' + sla.n + ' no prazo · ' + falta, "mbDetalhe('sla')") +
     mbTile(en.media === null ? '' : (en.media >= metaE ? 'ok' : 'danger'), mbNum(en.media, 1), 'e-NPS do time · meta ≥ ' + metaE, en.med.map(x => mbNum(x.valor, 1)).join(' · ') + ' (' + en.med.length + ' pesquisas lançadas; nova em andamento)', "mbDetalhe('enps')") +
-    mbTile(tn.media === null ? '' : (tn.media <= metaT ? 'ok' : 'danger'), mbNum(tn.media, 2) + '%', 'Turnover do time · meta ≤ ' + metaT + '%', 'média de ' + tn.v.length + ' meses lançados · último ' + (tn.v.length ? mbNum(tn.v[tn.v.length - 1].v, 2) + '%' : '-'), "mbDetalhe('turn')");
+    mbTile(tn.media === null ? '' : (tn.media <= metaT ? 'ok' : 'danger'), mbNum(tn.media, 2) + '%', 'Turnover do time · meta ≤ ' + metaT + '%', 'média de ' + tn.v.length + ' meses lançados · último ' + (tn.v.length ? mbNum(tn.v[tn.v.length - 1].v, 2) + '%' : '-'), "mbDetalhe('turn')") +
+    mbTile(kc.total >= kc.meta ? 'ok' : 'warn', mbNum(kc.total) + ' <span style="font-size:14px; font-weight:500;">/ ' + kc.meta + '</span>', 'Artigos KCS publicados no site', Math.round(100 * kc.total / kc.meta) + '% da meta de ' + kc.meta + ' artigos', "mbDetalhe('kcs')");
 }
 function mbNomeMes(ym) { return ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'][Number(String(ym).slice(5)) - 1] + '/' + String(ym).slice(2, 4); }
 function mbDetalhe(k) {
   const M = mbDados(); if (!M) return;
   const st = (v, ok) => v === null ? '<span style="opacity:.5;">-</span>' : '<span class="' + (ok ? 'sl-ok' : 'sl-bad') + '">' + (ok ? '✓ dentro da meta' : '✗ fora da meta') + '</span>';
   let titulo, kpis, linhas, nota = '', cab, extra = '';
-  if (k === 'sla') {
+  if (k === 'defl') {
+    const d = mbDeflexao(); titulo = 'Deflexão — chamados por milhão de documentos emitidos (YTD), meta de redução ≥ ' + d.meta + '%';
+    kpis = [['Redução YTD', d.ytd === null ? '-' : mbNum(d.ytd, 1) + '%', d.ytd !== null && d.ytd >= d.meta ? 'ok' : 'warn'], ['Meta', '≥ ' + d.meta + '%', ''], ['Até', d.ate || '-', '']];
+    cab = ['Período', 'Docs 2026', 'Chamados 2026', 'Cham./mi docs 2026', 'Cham./mi docs 2025', 'Redução no mês', 'Redução acumulada (YTD)', 'Situação YTD'];
+    const f0 = v => v === null ? '-' : mbNum(v, 0), f1 = v => v === null ? '-' : mbNum(v, 1) + '%';
+    linhas = d.linhas.map(l => [l.mes, f0(l.a26.emissaoCompleta ? l.a26.total : null), f0(l.a26.chamadosCompleto ? l.a26.chamados : null), f0(l.r26), f0(l.r25), f1(l.redMes), '<b>' + f1(l.redYtd) + '</b>', l.redYtd === null ? '-' : st(l.redYtd, l.redYtd >= d.meta)]);
+    nota = 'Redução = 1 − (chamados abertos por milhão de documentos em 2026 ÷ o mesmo índice em 2025). Documentos = CT-e, NFS-e, sistêmico, GNRE e CIOT; chamados = abertos no mês. A coluna acumulada compara Jan até o mês contra Jan até o mesmo mês de 2025.';
+  } else if (k === 'duv') {
+    const d = mbDuvidas(); titulo = 'Meta de dúvidas — reduzir ' + d.meta + 'pp contra o baseline de ' + d.base + '% (acumulado do ano)';
+    kpis = [['Redução acumulada', d.ytd + 'pp', d.ytd >= d.meta ? 'ok' : 'warn'], ['Meta', d.meta + 'pp', ''], ['Baseline', d.base + '%', '']];
+    cab = ['Mês', 'Chamados resolvidos', 'Dúvidas', '% dúvidas', 'Redução vs baseline', 'Redução acumulada (YTD)', 'Situação YTD'];
+    linhas = d.linhas.map(l => [l.label, l.n, l.d, l.pct + '%', (l.red > 0 ? '✓ ' + l.red + 'pp de redução' : (l.red === 0 ? '– sem variação' : '✗ ' + Math.abs(l.red) + 'pp de aumento')), '<b>' + l.ytd + 'pp</b>', st(l.ytd, l.ytd >= d.meta)]);
+    nota = 'Redução do mês = baseline (' + d.base + '%) − % de dúvidas entre os chamados resolvidos do mês, em pontos percentuais. A meta é a soma dessas reduções no ano.';
+  } else if (k === 'sla') {
     const s = mbSlaAno(), meta = M.sla.meta; titulo = 'SLA de atendimento — acumulado do ano (YTD), meta ≥ ' + meta + '%';
     kpis = [['SLA no ano', mbNum(s.pct, 1) + '%', s.pct >= meta ? 'ok' : 'danger'], ['Chamados no SLA', s.n, ''], ['No prazo', s.no, 'ok'], ['Fora do prazo', s.n - s.no, 'danger'], ['Meta', '≥ ' + meta + '%', '']];
     cab = ['Mês', 'Chamados', 'No prazo', 'Fora', '% do mês', '% acumulado (YTD)', 'Planilha do RH', 'Situação YTD'];
@@ -8608,6 +8659,40 @@ function mbDetalhe(k) {
   document.getElementById('painelExecOverlay').classList.add('open');
 }
 function mbAbreSla() { const s = mbSlaAno(); slaDrill({ titulo: 'SLA do ano (YTD) — todos os meses', itens: s.itens, modo: 'res', situ: 'fora', nota: 'Todos os meses de 2026, regra EmiteAi, já filtrado nos que estouraram.' }); }
+
+// ============================================================
+// v28 — tempo e prazo por tecnico = o que ficou no nome dele
+// ============================================================
+function tecIso(ms) { return new Date(ms).toISOString().slice(0, 19); }
+tecItens = function (items, nome) {
+  const out = [];
+  (items || []).forEach(r => {
+    if (!r.resp) { if (r.ownerName === nome) out.push(r); return; }
+    const final = r.ownerName === nome, slaResp = r.slaResp || r.ownerName, meus = r.resp.filter(s => s[0] === nome);
+    if (!final && slaResp !== nome) return; // repassado que nao respondia pelo prazo: nao entra na conta dele
+    const v = Object.assign({}, r, { _orig: r, _slaOk: slaNoPrazo(r), _semSla: slaResp !== nome, _soSla: !final, ownerName: nome });
+    if (meus.length) {
+      const ms = meus.reduce((a, s) => a + (parseDt(s[2]) - parseDt(s[1])), 0);
+      v.createdDate = meus[0][1]; v.resolvedIn = tecIso(parseDt(meus[0][1]).getTime() + ms);
+    }
+    out.push(v);
+  });
+  return out;
+};
+tecBase = function (arr) { return (arr || []).filter(r => !r._soSla); };
+(function () {
+  const _entra = entraSla, _no = slaNoPrazo;
+  entraSla = function (r) { return r && r._orig ? (_entra(r._orig) && !r._semSla) : _entra(r); };
+  slaNoPrazo = function (r) { return r && r._orig ? r._slaOk : _no(r); };
+})();
+computeIndicadores = function (items) {
+  const base = items.filter(r => !r._soSla), total = base.length;
+  const mttrH = avg(items.filter(r => r.createdDate && r.resolvedIn).map(r => (parseDt(r.resolvedIn) - parseDt(r.createdDate)) / 3600000));
+  const comSla = items.filter(r => entraSla(r)), noPrazo = comSla.filter(r => slaNoPrazo(r)).length;
+  const pctSla = comSla.length ? Math.round(noPrazo / comSla.length * 100) : null;
+  const reincidencia = base.filter(r => foiReaberto(r)).length;
+  return { total, mttrH, pctSla, comSlaLength: comSla.length, reincidencia, pctReincidencia: total ? Math.round(reincidencia / total * 100) : 0 };
+};
 
 renderGestaoMelhorias();
 
