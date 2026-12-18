@@ -1,62 +1,6 @@
 {
-  "salvo_em": "2026-12-17T20:37:01.954Z",
+  "salvo_em": "2026-12-18T09:46:53.923Z",
   "manual": {
-    "2026-12-03": {
-      "6": {
-        "0": "João Matoso||",
-        "2": "Maria Paula||",
-        "4": "Maria Paula|João Matoso|"
-      },
-      "7": {
-        "1": "Gustavo Linke||",
-        "2": "Maria Paula||",
-        "4": "Maria Paula||"
-      },
-      "8": {
-        "1": "Gustavo Linke||",
-        "4": "Alexander Junior|Maria Paula|"
-      },
-      "9": {
-        "0": "João Matoso||",
-        "1": "Gustavo Linke|João Matoso|",
-        "4": "Alexander Junior|João Matoso|Maria Paula"
-      },
-      "10": {
-        "0": "João Matoso||",
-        "1": "Gustavo Linke|João Matoso|",
-        "4": "Alexander Junior|João Matoso|Maria Paula"
-      },
-      "11": {
-        "1": "Gustavo Linke||",
-        "4": "Alexander Junior||"
-      },
-      "12": {
-        "1": "Gustavo Linke||",
-        "2": "Maria Paula|Maria Paula|João Matoso",
-        "4": "Maria Paula||"
-      },
-      "13": {
-        "0": "Laura A. Machado|Guilherme Paredes|",
-        "1": "Gustavo Linke||"
-      },
-      "14": {
-        "0": "Laura A. Machado|Guilherme Paredes|",
-        "1": "Gustavo Linke||"
-      },
-      "15": {
-        "0": "Laura A. Machado|Guilherme Paredes|",
-        "1": "Gustavo Linke||"
-      },
-      "16": {
-        "0": "Laura A. Machado|Guilherme Paredes|"
-      },
-      "17": {
-        "0": "Laura A. Machado|Guilherme Paredes|"
-      },
-      "18": {
-        "0": "Laura A. Machado|Guilherme Paredes|"
-      }
-    },
     "2026-12-04": {
       "9": {
         "2": "Maria Paula|João Matoso|Alexander Junior"
@@ -224,6 +168,11 @@
       },
       "17": {
         "0": "Guilherme Meyer|Guilherme Paredes|"
+      }
+    },
+    "2026-12-18": {
+      "6": {
+        "2": "João Matoso|João Matoso|"
       }
     }
   }
