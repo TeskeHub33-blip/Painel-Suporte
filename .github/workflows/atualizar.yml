@@ -50,6 +50,13 @@ jobs:
           SENSEDATA_TOKEN: ${{ secrets.SENSEDATA_TOKEN }}
         run: python fetch_data.py
 
+      # Bugs do Azure ligados a chamados (Historico > Bugs no Azure; Ao Vivo > Pre-analise). Sem o segredo
+      # AZURE_DEVOPS_PAT o script nao faz nada e vale o bugs_azure.json do repositorio; nunca falha o robo.
+      - name: Buscar bugs do Azure DevOps
+        env:
+          AZURE_DEVOPS_PAT: ${{ secrets.AZURE_DEVOPS_PAT }}
+        run: python atualizar_bugs_azure.py
+
       - name: Gerar dashboard
         run: python build_dashboard.py
 

@@ -147,4 +147,10 @@ def montar_dados(valores, now_br, now_iso, base_dir):
             d['escala'] = json.load(f)
     except Exception:
         d['escala'] = {}
+    # Bugs do Azure DevOps ligados a chamados (atualizar_bugs_azure.py). Sem o arquivo, lista vazia.
+    try:
+        with open(os.path.join(base_dir, 'bugs_azure.json'), encoding='utf-8') as f:
+            d['bugs_azure'] = json.load(f)
+    except Exception:
+        d['bugs_azure'] = []
     return d
