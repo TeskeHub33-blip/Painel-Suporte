@@ -514,8 +514,8 @@ def anexar_texto_dos_prints(open_tickets):
 
 STATUS_FINAIS = ("Resolvido", "Fechado", "Cancelado")
 REFRESH_CHUNK = 15
-REFRESH_MAX_REQ = 30      # requisicoes por ciclo (limite do Movidesk: 10/min)
-CLASSES_MAX_REQ = 25
+REFRESH_MAX_REQ = 150     # requisicoes por ciclo (limite do Movidesk: 100/min; fetch() ja espera no 429)
+CLASSES_MAX_REQ = 120
 CLASSES_CHUNK = 5
 
 
