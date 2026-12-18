@@ -232,6 +232,7 @@ for t in raw_resolved:
     })
 
 CLASSES_REAB = resolucao.carrega_classes(BASE_DIR)
+PRAZOS_BASE = {}  # prazo tipico de SLA por urgencia (so' p/ resolvidos SEM prazo no Movidesk); preenchido antes de montar os meses
 
 def first_resolved_date(t):
     """Data de resolucao de REFERENCIA (resolucao.py): 1a resolucao (ou o 1o Fechado se nunca foi Resolvido), exceto quando
@@ -249,7 +250,8 @@ def clean_month_record(t, keep_status_histories):
         'resolvedIn': t.get('resolvedIn'),
         'resolvidoEm': first_resolved_date(t),
         'reaberturaIndevida': resolucao.tem_reabertura_azure(t),
-        'slaSolutionDate': t.get('slaSolutionDate'),
+        'slaSolutionDate': t.get('slaSolutionDate') or resolucao.prazo_estimado(t, resolucao.ref_resolucao(t, CLASSES_REAB), PRAZOS_BASE),
+        'slaEstimado': (not t.get('slaSolutionDate')) and bool(resolucao.prazo_estimado(t, resolucao.ref_resolucao(t, CLASSES_REAB), PRAZOS_BASE)),
         'origin': t.get('origin'),
         'ownerName': owner.get('businessName') or 'Sem tecnico',
         'createdDate': t.get('createdDate'),
@@ -284,6 +286,7 @@ while os.path.exists(os.path.join(BASE_DIR, f"resolved_month_{qtd_meses}.json"))
 qtd_meses = max(qtd_meses, 1)
 
 resolved_months_clean = {}
+_brutos = {}
 month_labels = {}
 for offset in range(qtd_meses):
     path = os.path.join(BASE_DIR, f"resolved_month_{offset}.json")
@@ -292,9 +295,13 @@ for offset in range(qtd_meses):
             raw = json.load(f)
     except FileNotFoundError:
         raw = []
-    resolved_months_clean[str(offset)] = [clean_month_record(t, offset == 0) for t in raw]
+    _brutos[offset] = raw
     month_labels[str(offset)] = month_label(month_offset_date(now, offset))
 
+PRAZOS_BASE.update(resolucao.prazos_base_por_urgencia([t for r in _brutos.values() for t in r]))
+print('[info] prazo tipico de SLA por urgencia (h, descontado o tempo aguardando cliente):', {k: round(v, 1) for k, v in PRAZOS_BASE.items()})
+for _o, _raw in _brutos.items():
+    resolved_months_clean[str(_o)] = [clean_month_record(t, _o == 0) for t in _raw]
 clean_resolved_month = resolved_months_clean['0']  # mantem nome usado no resto do script (mes corrente)
 
 # Acoes/notas dos chamados tecnicos (Bug/Melhoria/Servicos) resolvidos no mes corrente — usadas so'
@@ -1553,8 +1560,8 @@ function tableHtmlHist(items, maxRows) {{
 function slaStatusHtml(r) {{
   if (!r.slaSolutionDate) return `<span style="color:var(--text3)">– Sem SLA</span>`;
   if (!entraSla(r)) return `<span style="color:var(--text3)">– Fora do SLA</span>`;
-  const noPrazo = slaNoPrazo(r);
-  return noPrazo ? `<span style="color:var(--ok); font-weight:700;">✓ No prazo</span>` : `<span style="color:var(--danger); font-weight:700;">✗ Fora do prazo</span>`;
+  const noPrazo = slaNoPrazo(r), est = r.slaEstimado ? ' <small style="color:var(--text3)">(prazo estimado)</small>' : '';
+  return (noPrazo ? `<span style="color:var(--ok); font-weight:700;">✓ No prazo</span>` : `<span style="color:var(--danger); font-weight:700;">✗ Fora do prazo</span>`) + est;
 }}
 // Tabela de chamados resolvidos da aba Clientes — mesma base do tableHtmlHist, mas com Data de
 // abertura e status de SLA por chamado (pedido do usuario 2026-08-25).

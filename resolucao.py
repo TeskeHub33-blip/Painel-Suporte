@@ -33,17 +33,22 @@ def historico(t):
 
 def ciclos(t):
     """[{res, tipo, reabertura|None}] — reabertura = {data, anterior, gap_min} quando o chamado voltou a ficar aberto."""
-    out, atual, ult = [], None, None
+    out, atual, ult, prev = [], None, None, None
     for h in historico(t):
         st, d = h["status"], h["changedDate"]
         if st in FINAIS:
             if atual is None:
-                atual = {"res": d, "tipo": st, "reabertura": None}
+                # ref = momento em que o analista de fato entregou. Fechado direto vindo de Aguardando Cliente: vale a ENTRADA em
+                # Aguardando Cliente (os dias esperando o fechamento automatico nao sao tempo de atendimento); senao, a propria data.
+                ref = prev[1] if (st == "Fechado" and prev and prev[0] == "Aguardando Cliente") else d
+                atual = {"res": d, "ref": ref, "tipo": st, "reabertura": None}
                 out.append(atual)
             ult = (st, d)
         elif st == "Cancelado":
             continue
-        elif atual is not None:
+        else:
+            prev = (st, d)
+        if st not in FINAIS and st != "Cancelado" and atual is not None:
             gap = (_dt(d) - _dt(ult[1])).total_seconds() / 60 if ult else 1e9
             atual["reabertura"] = {"data": d, "anterior": ult[0] if ult else None, "gap_min": gap}
             atual = None
@@ -108,12 +113,53 @@ def ref_resolucao(t, classes=None):
         if historico(t):
             return None  # tem historico e nunca foi Resolvido/Fechado: cancelado direto ou ainda aberto
         return t.get("resolvedIn") if t.get("status") != "Cancelado" or t.get("resolvedIn") else None
-    ref = cs[0]["res"]
+    ref = cs[0]["ref"]
     for i, c in enumerate(cs):
         r = c["reabertura"]
         if r and classe_reabertura(r, classes, t.get("id")) == "nao_resolvido":
-            ref = cs[i + 1]["res"] if i + 1 < len(cs) else None
+            ref = cs[i + 1]["ref"] if i + 1 < len(cs) else None
     return ref
+
+
+def horas_aguardando_cliente(t, ate):
+    """Horas que o chamado ficou em 'Aguardando Cliente' antes de `ate` (ISO) — tempo que nao conta contra o prazo."""
+    if not ate:
+        return 0.0
+    fim, tot = _dt(ate), 0.0
+    for h in historico(t):
+        if h["status"] != "Aguardando Cliente":
+            continue
+        ini = _dt(h["changedDate"])
+        if ini >= fim:
+            continue
+        dur = (h.get("permanencyTimeFullTime") or 0) / 3600.0
+        tot += max(0.0, min(dur, (fim - ini).total_seconds() / 3600.0))
+    return tot
+
+
+def prazos_base_por_urgencia(chamados):
+    """Mediana de (prazo de SLA do Movidesk - criacao - horas aguardando cliente), por urgencia, nos chamados que TEM prazo."""
+    import statistics
+    acc = {}
+    for t in chamados:
+        if not t.get("slaSolutionDate") or not t.get("createdDate"):
+            continue
+        ref = ref_resolucao(t) or t.get("resolvedIn")
+        if not ref:
+            continue
+        h = (_dt(t["slaSolutionDate"]) - _dt(t["createdDate"])).total_seconds() / 3600.0 - horas_aguardando_cliente(t, ref)
+        if h > 0:
+            acc.setdefault(t.get("urgency") or "Sem urgencia", []).append(h)
+    return {u: statistics.median(v) for u, v in acc.items() if len(v) >= 30}
+
+
+def prazo_estimado(t, ref, bases):
+    """Prazo (ISO) para quem nao tem SLA no Movidesk: criacao + prazo tipico da urgencia + tempo aguardando cliente. None se nao da."""
+    from datetime import timedelta
+    b = (bases or {}).get(t.get("urgency") or "Sem urgencia")
+    if b is None or not ref or not t.get("createdDate"):
+        return None
+    return (_dt(t["createdDate"]) + timedelta(hours=b + horas_aguardando_cliente(t, ref))).strftime("%Y-%m-%dT%H:%M:%S")
 
 
 def carrega_classes(base_dir):
