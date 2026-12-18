@@ -82,7 +82,7 @@ function slLinhas(items, modo) {
       atraso = sla ? (NOW - sla) / 36e5 : null; quando = null;
       situ = atraso !== null && atraso > 0 ? 'vencido' : (sla && brasiliaDateStr(sla) === TODAY_STR ? 'hoje' : 'ok');
     }
-    return { r: r, id: r.id, prot: r.protocol, assunto: r.subject || '', cliente: r.clientOrg || 'Sem cliente', tecnico: r.ownerName || 'Sem analista',
+    return { r: r, id: r.id, prot: r.protocol, assunto: r.subject || '', cliente: r.clientOrg || 'Sem cliente', tecnico: (modo === 'res' && r.slaResp) || r.ownerName || 'Sem analista',
       equipe: r.ownerTeam || 'Sem equipe', categoria: r.category || 'Sem categoria', urgencia: r.urgency || 'Sem urgência', status: r.status || '',
       sla: sla, quando: quando, atraso: atraso, situ: situ, est: !!r.slaEstimado };
   });

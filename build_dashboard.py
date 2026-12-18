@@ -5,6 +5,7 @@ import re
 import sys
 from datetime import datetime, timedelta
 import resolucao
+import responsavel
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_PATH = os.path.join(BASE_DIR, "tickets_full.json")
@@ -263,6 +264,16 @@ def clean_month_record(t, keep_status_histories):
         'clientOrg': extract_org(t.get('clients')),
         'tags': t.get('tags') or [],
     }
+    # Reparte o chamado entre os responsaveis (responsavel.py): so' quando mais de uma pessoa ficou com ele. 'resp' = trechos
+    # [nome, inicio, fim]; 'slaResp' = quem responde pelo prazo, se for diferente de quem resolveu.
+    try:
+        _tr, _rp = responsavel.segmentos(t, rec['resolvidoEm'])
+        if len({x['n'] for x in _tr}) > 1:
+            rec['resp'] = [[x['n'], x['ini'], x['fim']] for x in _tr]
+            if _rp and _rp != rec['ownerName']:
+                rec['slaResp'] = _rp
+    except Exception:
+        pass
     # Chamados que passaram por 'Em atendimento - N2' mantem statusHistories/ownerHistories tambem nos meses
     # anteriores (poucos chamados, payload pequeno): alimentam o historico mensal das metas do N1/N2
     # (assertividade de analise e tempos do N2), que antes so' existia pro mes corrente.
@@ -2448,9 +2459,10 @@ function mediaEquipe(periodoKey, tier) {{
   const items = RESOLVED_MONTHS[periodoKey] || [];
   const tecnicos = Array.from(new Set(items.map(r => r.ownerName).filter(Boolean))).filter(t => tierDoTecnico(t) === tier);
   const porTecnico = tecnicos.map(t => {{
-    const seus = items.filter(r => r.ownerName === t);
+    const seus = tecItens(items, t);
     const ind = computeIndicadores(seus);
-    const pctPrimeira = seus.length ? Math.round(seus.filter(isPrimeiraResposta).length / seus.length * 100) : null;
+    const seusRes = tecBase(seus);
+    const pctPrimeira = seusRes.length ? Math.round(seusRes.filter(isPrimeiraResposta).length / seusRes.length * 100) : null;
     return {{ ...ind, pctPrimeira }};
   }});
   return {{
@@ -2468,9 +2480,10 @@ function mediaEquipe(periodoKey, tier) {{
 function oneOnOneEvolucaoHtml(tecnico) {{
   const keys = Object.keys(MONTH_LABELS).sort((a,b) => Number(a) - Number(b));
   const linhas = keys.map(k => {{
-    const items = (RESOLVED_MONTHS[k] || []).filter(r => r.ownerName === tecnico);
+    const items = tecItens(RESOLVED_MONTHS[k] || [], tecnico);
     const ind = computeIndicadores(items);
-    const pctPrimeira = items.length ? Math.round(items.filter(isPrimeiraResposta).length / items.length * 100) : null;
+    const itensRes = tecBase(items);
+    const pctPrimeira = itensRes.length ? Math.round(itensRes.filter(isPrimeiraResposta).length / itensRes.length * 100) : null;
     return {{ key: k, label: MONTH_LABELS[k], ...ind, pctPrimeira }};
   }});
   if (!linhas.some(l => l.total > 0)) {{
@@ -2490,9 +2503,10 @@ function oneOnOneEvolucaoHtml(tecnico) {{
 // quanto na Gamificacao para calcular a meta de 10% de melhoria.
 function indicadoresTecnico3Meses(tecnico) {{
   const porMesRaw = ULTIMOS_3_KEYS.map(k => {{
-    const items = (RESOLVED_MONTHS[k]||[]).filter(r => r.ownerName === tecnico);
+    const items = tecItens(RESOLVED_MONTHS[k]||[], tecnico);
     const ind = computeIndicadores(items);
-    const pctPrimeira = items.length ? Math.round(items.filter(isPrimeiraResposta).length / items.length * 100) : null;
+    const itensRes = tecBase(items);
+    const pctPrimeira = itensRes.length ? Math.round(itensRes.filter(isPrimeiraResposta).length / itensRes.length * 100) : null;
     return {{ ...ind, pctPrimeira, label: MONTH_LABELS[k].split('/')[0].slice(0,3) }};
   }});
   const comparativoTotal = porMesRaw.map(i => `${{i.label}}: ${{i.total}}`).join(' · ');
@@ -3129,6 +3143,10 @@ if (selClienteHistorico) {{
 // ============================================================
 // Aba Clientes — Status Report (indicadores ITIL por mes/cliente)
 // ============================================================
+// Chamados de UM tecnico. Padrao: os que ele resolveu. (homolog_v28 troca por: tempo e prazo de acordo com o trecho em que o
+// chamado ficou no nome dele.) tecBase() tira os repassados (so' tempo/prazo), que nao contam como resolvidos por ele.
+function tecItens(items, nome) {{ return items.filter(r => r.ownerName === nome); }}
+function tecBase(arr) {{ return arr; }}
 function computeIndicadores(items) {{
   const total = items.length;
   const comTempo = items.filter(r => r.createdDate && r.resolvedIn).map(r => (parseDt(r.resolvedIn) - parseDt(r.createdDate)) / 3600000);

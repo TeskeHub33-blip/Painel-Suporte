@@ -38,6 +38,7 @@ from homolog_v24 import V24_JS
 from homolog_v25 import V25_CSS, V25_JS, aplicar_v25
 from homolog_v26 import V26_CSS, V26_JS
 from homolog_v27 import V27_JS
+from homolog_v28 import V28_JS
 
 TEMA_CLARO_CSS = """
 /* ===== HOMOLOGACAO v2: tema claro EmiteAi ===== */
@@ -196,7 +197,7 @@ def aplicar_homologacao(html, badge=True):
                         '        <button type="button" data-sub="fluxo" onclick="setGmSub(\'fluxo\')">Fluxo</button>', 1)
     html = html.replace('<div id="gmIndic" style="display:none;"></div>',
                         '<div id="gmIndic" style="display:none;"></div>\n    <div id="gmFluxo" style="display:none;"></div>', 1)
-    html = html.replace('renderGestaoMelhorias();\n\nfunction tick()', FLUXO_JS + NAV_JS + BUGS_JS + V2_JS + TEMA_JS + V3_JS + V5_JS + V6_JS + V7_JS + V8_JS + V9_JS + V10_JS + V11_JS + V12_JS + V13_JS + V14_JS + V15_JS + V16_JS + V17_JS + V18_JS + V19_JS + V20_JS + V21_JS + V23_JS + V22_JS + V24_JS + V25_JS + V26_JS + V27_JS + '\nrenderGestaoMelhorias();\n\nfunction tick()', 1)
+    html = html.replace('renderGestaoMelhorias();\n\nfunction tick()', FLUXO_JS + NAV_JS + BUGS_JS + V2_JS + TEMA_JS + V3_JS + V5_JS + V6_JS + V7_JS + V8_JS + V9_JS + V10_JS + V11_JS + V12_JS + V13_JS + V14_JS + V15_JS + V16_JS + V17_JS + V18_JS + V19_JS + V20_JS + V21_JS + V23_JS + V22_JS + V24_JS + V25_JS + V26_JS + V27_JS + V28_JS + '\nrenderGestaoMelhorias();\n\nfunction tick()', 1)
     html = reestruturar_navegacao(html)
     html = aplicar_tema(html)
     html = aplicar_v3(html)
