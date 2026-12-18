@@ -865,6 +865,7 @@ html[data-tema="dark"] .panel table tbody tr:hover td { background: rgba(255,255
 #histDiario table { width: 100%; border-collapse: collapse; }
 #histDiario td.num, #histDiario th.num { text-align: right; font-variant-numeric: tabular-nums; }
 #histDiario tr.hd-fim td { color: var(--text3); }
+#histDiario td.hd-cl { cursor: pointer; } #histDiario td.hd-cl:hover { text-decoration: underline; color: var(--pink); }
 #histDiario tr.hd-total td { font-weight: 600; border-top: 1.5px solid var(--panel-border); position: sticky; bottom: 0; background: var(--panel); }
 #histDiario .hd-pos { color: var(--danger); font-weight: 600; } #histDiario .hd-neg { color: var(--ok); font-weight: 600; }
 
@@ -1145,6 +1146,12 @@ html.tv #tabLive #gridChatsLive { flex: 1 1 auto; }
 .sl-chip b{cursor:pointer;}
 .sl-kpi.sel{outline:2px solid #2563eb;}
 .sl-sc{max-height:360px; overflow:auto;}
+
+/* ===== HOMOLOGACAO v29: numeros clicaveis ===== */
+.kpi[data-ger], #histDiario .kpi[onclick], .kpi[role="button"][onclick] { cursor: pointer; }
+.kpi[data-ger]:hover { box-shadow: 0 0 0 1.5px var(--pink) inset; }
+.kpi[data-ger]::after { content: 'ver detalhes ›'; display: block; font-size: 10.5px; color: var(--text3); margin-top: 4px; }
+.kpi[data-ger]:hover::after { color: var(--pink); }
 </style>
 
 <div class="dashboard-root">
@@ -2087,11 +2094,11 @@ function renderPainelExecutivo(title, items, opts) {
   const ind = computeIndicadores(items);
   const pctPrimeira = items.length ? Math.round(items.filter(isPrimeiraResposta).length / items.length * 100) : 0;
   document.getElementById('painelExecKpis').innerHTML =
-    kpiTileStatic('neutral', items.length, 'Total de chamados', '') +
-    kpiTileStatic('warn', ind.mttrH !== null ? fmtH(ind.mttrH) : '-', 'Tempo medio de atendimento', `${items.filter(r=>r.createdDate && r.resolvedIn).length} com tempo calculavel`) +
-    kpiTileStatic(ind.pctSla !== null && ind.pctSla < 70 ? 'danger' : 'ok', ind.pctSla !== null ? `${ind.pctSla}%` : '-', 'SLA no prazo', `${ind.comSlaLength} com SLA definido`) +
-    kpiTileStatic('neutral', `${pctPrimeira}%`, '% 1a resposta', '') +
-    kpiTileStatic(ind.reincidencia > 0 ? 'danger' : 'ok', ind.reincidencia, 'Reincidencia (reabertos)', `${ind.pctReincidencia}% do total`);
+    kpiTileStatic('neutral', items.length, 'Total de chamados', '', { t: title, i: items }) +
+    kpiTileStatic('warn', ind.mttrH !== null ? fmtH(ind.mttrH) : '-', 'Tempo medio de atendimento', `${items.filter(r=>r.createdDate && r.resolvedIn).length} com tempo calculavel`, { t: title + ' — com tempo calculável', i: items.filter(r=>r.createdDate && r.resolvedIn) }) +
+    kpiTileStatic(ind.pctSla !== null && ind.pctSla < 70 ? 'danger' : 'ok', ind.pctSla !== null ? `${ind.pctSla}%` : '-', 'SLA no prazo', `${ind.comSlaLength} com SLA definido`, { t: title + ' — com SLA definido', i: items.filter(entraSla) }) +
+    kpiTileStatic('neutral', `${pctPrimeira}%`, '% 1a resposta', '', { t: title + ' — 1ª resposta', i: items.filter(isPrimeiraResposta) }) +
+    kpiTileStatic(ind.reincidencia > 0 ? 'danger' : 'ok', ind.reincidencia, 'Reincidencia (reabertos)', `${ind.pctReincidencia}% do total`, { t: title + ' — reabertos', i: items.filter(r => foiReaberto(r)) });
 
   const porTecnico = topNPorChave(items, r => r.ownerName, 10);
   const porCliente = topNPorChave(items, r => r.clientOrg, 10);
@@ -3075,12 +3082,12 @@ function renderPainelTms() {
   el.innerHTML = `<h2>TMS Admin <span style="font-weight:400; font-size:12px; color:var(--text3);">— ${TMS.set.size} cliente(s) tratados à parte</span></h2>
     <div class="panel-sub">Indicadores só dos clientes TMS Admin. ${onde ? 'Eles não entram nos demais números de: ' + esc(onde) + '.' : 'Hoje eles continuam entrando nos demais números do painel.'}</div>
     <div class="kpi-row" style="grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-top:8px;">
-      ${kpiTileStatic('', ab.length, 'Abertos agora', `${novos} novos · ${emAt} em atendimento · ${aguard} aguardando cliente`)}
-      ${kpiTileStatic(atras ? 'danger' : 'ok', atras, 'Fora do prazo (SLA)', `${venceHoje} vencem hoje`)}
-      ${kpiTileStatic('', hojeRes.length, 'Resolvidos hoje', '')}
-      ${kpiTileStatic('', mesRes.length, 'Resolvidos no mês', `${st.pctPrimeira}% na 1ª resposta`)}
-      ${kpiTileStatic(sla.pct !== null && sla.pct < 70 ? 'danger' : 'ok', sla.pct !== null ? sla.pct + '%' : '–', 'SLA no prazo (mês)', sla.comSla ? `${sla.noPrazo} de ${sla.comSla} com SLA` : 'sem chamados com SLA')}
-      ${kpiTileStatic('', tt.mttrH !== null ? fmtH(tt.mttrH) : '–', 'Tempo médio de atendimento', 'chamados resolvidos no mês')}
+      ${kpiTileStatic('', ab.length, 'Abertos agora', `${novos} novos · ${emAt} em atendimento · ${aguard} aguardando cliente`, { t: 'TMS Admin — abertos agora', i: ab })}
+      ${kpiTileStatic(atras ? 'danger' : 'ok', atras, 'Fora do prazo (SLA)', `${venceHoje} vencem hoje`, { t: 'TMS Admin — fora do prazo (SLA)', i: ab.filter(t => t.slaSolutionDate && parseDt(t.slaSolutionDate) < NOW) })}
+      ${kpiTileStatic('', hojeRes.length, 'Resolvidos hoje', '', { t: 'TMS Admin — resolvidos hoje', i: hojeRes })}
+      ${kpiTileStatic('', mesRes.length, 'Resolvidos no mês', `${st.pctPrimeira}% na 1ª resposta`, { t: 'TMS Admin — resolvidos no mês', i: mesRes })}
+      ${kpiTileStatic(sla.pct !== null && sla.pct < 70 ? 'danger' : 'ok', sla.pct !== null ? sla.pct + '%' : '–', 'SLA no prazo (mês)', sla.comSla ? `${sla.noPrazo} de ${sla.comSla} com SLA` : 'sem chamados com SLA', { t: 'TMS Admin — SLA do mês', i: mesRes.filter(entraSla) })}
+      ${kpiTileStatic('', tt.mttrH !== null ? fmtH(tt.mttrH) : '–', 'Tempo médio de atendimento', 'chamados resolvidos no mês', { t: 'TMS Admin — tempo médio de atendimento', i: mesRes.filter(r => r.createdDate && r.resolvedIn) })}
     </div>
     <table style="margin-top:12px;"><thead><tr><th>Cliente</th><th style="text-align:center;">Abertos agora</th><th style="text-align:center;">Resolvidos no mês</th></tr></thead><tbody>${linhasCli || '<tr><td colspan="3" style="color:var(--text3);">Nenhum chamado destes clientes no período.</td></tr>'}</tbody></table>`;
 }
@@ -3155,8 +3162,8 @@ const metaMttr = metaMelhoria10(mttrMedia3Meses, true);
 const mttrBateMeta = bateMeta(mttrMesAtual, metaMttr, true);
 const tempoRealAtendimentoMesAtual = tempoRealAtendimentoMedioH(RESOLVED_MONTH);
 document.getElementById('kpiRowHistMttr').innerHTML =
-  kpiTileStatic(mttrBateMeta === null ? 'warn' : (mttrBateMeta ? 'ok' : 'danger'), mttrMesAtual !== null ? fmtH(mttrMesAtual) : '-', 'Tempo medio de atendimento (MTTR)', `mes corrente: ${MONTH_LABELS['0']} · exclui Melhoria · media 3m: ${mttrMedia3Meses !== null ? fmtH(mttrMedia3Meses) : '-'} · meta (10% menor que a media 3m): ${metaMttr !== null ? fmtH(metaMttr) : '-'} · ultimos 3 meses: ${comparativoMttrSemMelhoria}`) +
-  kpiTileStatic('neutral', tempoRealAtendimentoMesAtual !== null ? fmtH(tempoRealAtendimentoMesAtual) : '-', 'Tempo real de atendimento', `mes corrente: ${MONTH_LABELS['0']} · exclui Melhoria e o tempo em 'Aguardando Cliente' · so' calculavel pro mes corrente (historico de status nao mantido nos demais meses)`);
+  kpiTileStatic(mttrBateMeta === null ? 'warn' : (mttrBateMeta ? 'ok' : 'danger'), mttrMesAtual !== null ? fmtH(mttrMesAtual) : '-', 'Tempo medio de atendimento (MTTR)', `mes corrente: ${MONTH_LABELS['0']} · exclui Melhoria · media 3m: ${mttrMedia3Meses !== null ? fmtH(mttrMedia3Meses) : '-'} · meta (10% menor que a media 3m): ${metaMttr !== null ? fmtH(metaMttr) : '-'} · ultimos 3 meses: ${comparativoMttrSemMelhoria}`, { t: 'Tempo médio de atendimento — mês corrente (sem Melhoria)', i: RESOLVED_MONTH.filter(r => r.category !== 'Melhoria') }) +
+  kpiTileStatic('neutral', tempoRealAtendimentoMesAtual !== null ? fmtH(tempoRealAtendimentoMesAtual) : '-', 'Tempo real de atendimento', `mes corrente: ${MONTH_LABELS['0']} · exclui Melhoria e o tempo em 'Aguardando Cliente' · so' calculavel pro mes corrente (historico de status nao mantido nos demais meses)`, { t: 'Tempo real de atendimento — mês corrente (sem Melhoria)', i: RESOLVED_MONTH.filter(r => r.category !== 'Melhoria') });
 
 // Abre a lista de chamados (bugs) por tras de um dos 3 cards de ciclo de atendimento tecnico.
 function abrirModalBugMetrica(urgency, metrica) {
@@ -3506,8 +3513,8 @@ function renderHistoricoMes(clienteFiltro) {
   const mttrBateMetaF = bateMeta(mttrMesAtualF, metaMttrF, true);
   const tempoRealAtendimentoMesAtualF = tempoRealAtendimentoMedioH(clienteFiltro ? RESOLVED_MONTH.filter(r => r.clientOrg === clienteFiltro) : RESOLVED_MONTH);
   document.getElementById('kpiRowHistMttr').innerHTML =
-    kpiTileStatic(mttrBateMetaF === null ? 'warn' : (mttrBateMetaF ? 'ok' : 'danger'), mttrMesAtualF !== null ? fmtH(mttrMesAtualF) : '-', 'Tempo medio de atendimento (MTTR)', `mes corrente: ${MONTH_LABELS['0']} · exclui Melhoria · media 3m: ${mttrMedia3MesesF !== null ? fmtH(mttrMedia3MesesF) : '-'} · meta (10% menor que a media 3m): ${metaMttrF !== null ? fmtH(metaMttrF) : '-'} · ultimos 3 meses: ${comparativoMttrSemMelhoriaF}${filtroSufixo}`) +
-    kpiTileStatic('neutral', tempoRealAtendimentoMesAtualF !== null ? fmtH(tempoRealAtendimentoMesAtualF) : '-', 'Tempo real de atendimento', `mes corrente: ${MONTH_LABELS['0']} · exclui Melhoria e o tempo em 'Aguardando Cliente' · so' calculavel pro mes corrente${filtroSufixo}`);
+    kpiTileStatic(mttrBateMetaF === null ? 'warn' : (mttrBateMetaF ? 'ok' : 'danger'), mttrMesAtualF !== null ? fmtH(mttrMesAtualF) : '-', 'Tempo medio de atendimento (MTTR)', `mes corrente: ${MONTH_LABELS['0']} · exclui Melhoria · media 3m: ${mttrMedia3MesesF !== null ? fmtH(mttrMedia3MesesF) : '-'} · meta (10% menor que a media 3m): ${metaMttrF !== null ? fmtH(metaMttrF) : '-'} · ultimos 3 meses: ${comparativoMttrSemMelhoriaF}${filtroSufixo}`, { t: 'Tempo médio de atendimento — mês corrente (sem Melhoria)', i: (clienteFiltro ? RESOLVED_MONTH.filter(r => r.clientOrg === clienteFiltro) : RESOLVED_MONTH).filter(r => r.category !== 'Melhoria') }) +
+    kpiTileStatic('neutral', tempoRealAtendimentoMesAtualF !== null ? fmtH(tempoRealAtendimentoMesAtualF) : '-', 'Tempo real de atendimento', `mes corrente: ${MONTH_LABELS['0']} · exclui Melhoria e o tempo em 'Aguardando Cliente' · so' calculavel pro mes corrente${filtroSufixo}`, { t: 'Tempo real de atendimento — mês corrente (sem Melhoria)', i: (clienteFiltro ? RESOLVED_MONTH.filter(r => r.clientOrg === clienteFiltro) : RESOLVED_MONTH).filter(r => r.category !== 'Melhoria') });
 
   renderBugMetricsRow('kpiRowHistBugMedia', bugMetricsMediaF, 'Média');
   renderBugMetricsRow('kpiRowHistBugAlta', bugMetricsAltaF, 'Alta');
@@ -3637,11 +3644,11 @@ function renderClienteReport() {
   const m3 = indicadores3MesesCliente(cliente);
 
   document.getElementById('kpiCliente').innerHTML =
-    kpiTileStatic('neutral', ind.total, 'Chamados no mes', `${MONTH_LABELS[mesKey]} · time Suporte · media 3m: ${m3.total !== null ? Math.round(m3.total) : '-'}`) +
-    kpiTileStatic('warn', ind.mttrH !== null ? fmtH(ind.mttrH) : '-', 'MTTR (tempo medio resolucao)', `${monthItems.filter(r=>r.createdDate && r.resolvedIn).length} chamados com tempo calculavel · media 3m: ${m3.mttrH !== null ? fmtH(m3.mttrH) : '-'}`) +
-    kpiTileStatic(ind.pctSla !== null && ind.pctSla < 70 ? 'danger' : 'ok', ind.pctSla !== null ? `${ind.pctSla}%` : '-', 'SLA no prazo', `${ind.comSlaLength} chamados com SLA definido · media 3m: ${m3.pctSla !== null ? Math.round(m3.pctSla)+'%' : '-'}`) +
-    kpiTileStatic('neutral', backlog, 'Backlog (em aberto agora)', 'chamados atualmente nao fechados deste cliente') +
-    kpiTileStatic(ind.reincidencia > 0 ? 'danger' : 'ok', ind.reincidencia, 'Reincidencia (reabertos)', `${ind.pctReincidencia}% do total do mes · media 3m: ${Math.round(m3.pctReincidencia)}%`);
+    kpiTileStatic('neutral', ind.total, 'Chamados no mes', `${MONTH_LABELS[mesKey]} · time Suporte · media 3m: ${m3.total !== null ? Math.round(m3.total) : '-'}`, { t: 'Chamados no mês — ' + cliente, i: monthItems }) +
+    kpiTileStatic('warn', ind.mttrH !== null ? fmtH(ind.mttrH) : '-', 'MTTR (tempo medio resolucao)', `${monthItems.filter(r=>r.createdDate && r.resolvedIn).length} chamados com tempo calculavel · media 3m: ${m3.mttrH !== null ? fmtH(m3.mttrH) : '-'}`, { t: 'MTTR — ' + cliente, i: monthItems.filter(r=>r.createdDate && r.resolvedIn) }) +
+    kpiTileStatic(ind.pctSla !== null && ind.pctSla < 70 ? 'danger' : 'ok', ind.pctSla !== null ? `${ind.pctSla}%` : '-', 'SLA no prazo', `${ind.comSlaLength} chamados com SLA definido · media 3m: ${m3.pctSla !== null ? Math.round(m3.pctSla)+'%' : '-'}`, { t: 'SLA — ' + cliente, i: monthItems.filter(entraSla) }) +
+    kpiTileStatic('neutral', backlog, 'Backlog (em aberto agora)', 'chamados atualmente nao fechados deste cliente', { t: 'Backlog em aberto — ' + cliente, i: TICKETS.filter(t => t.clientOrg === cliente) }) +
+    kpiTileStatic(ind.reincidencia > 0 ? 'danger' : 'ok', ind.reincidencia, 'Reincidencia (reabertos)', `${ind.pctReincidencia}% do total do mes · media 3m: ${Math.round(m3.pctReincidencia)}%`, { t: 'Reincidência — ' + cliente, i: monthItems.filter(r => foiReaberto(r)) });
 
   // Backlog aberto por categoria e status — no mesmo formato do status report que o CS apresenta
   // ao cliente (contagem de categoria com detalhamento por status + tabela resumo Tipo/Quantidade).
@@ -5642,7 +5649,7 @@ function renderGbIndicadores(todas, por) {
 }
 
 // ===== HOMOLOGACAO v2.1: graficos em SVG puro nos Indicadores =====
-function hmlBarras(meses, series, extra) {
+function hmlBarras(meses, series, extra, clk) {
   const W = 760, H = 230, pl = 32, pr = 6, pt = 12, pb = extra ? 42 : 30;
   const max = Math.max(1, ...series.flatMap(s => s.v));
   const ih = H - pt - pb, bw = (W - pl - pr) / meses.length, gw = bw * 0.72, sw = gw / series.length;
@@ -5654,7 +5661,7 @@ function hmlBarras(meses, series, extra) {
   meses.forEach((m, i) => {
     series.forEach((s, j) => {
       const v = s.v[i] || 0, h = ih * v / max, x = pl + i * bw + (bw - gw) / 2 + j * sw;
-      g += `<rect class="barra" x="${x.toFixed(1)}" y="${(pt + ih - h).toFixed(1)}" width="${(sw - 2).toFixed(1)}" height="${h.toFixed(1)}" rx="2" style="fill:${s.cor}"><title>${s.nome} · ${m}: ${v}</title></rect>`;
+      g += `<rect class="barra"${clk && clk(j, i) ? ' onclick="' + clk(j, i) + '" style="cursor:pointer;fill:' + s.cor + '"' : ''} x="${x.toFixed(1)}" y="${(pt + ih - h).toFixed(1)}" width="${(sw - 2).toFixed(1)}" height="${h.toFixed(1)}" rx="2" style="fill:${s.cor}"><title>${s.nome} · ${m}: ${v}</title></rect>`;
       if (v > 0 && bw > 34) g += `<text class="val" x="${(x + (sw - 2) / 2).toFixed(1)}" y="${(pt + ih - h - 4).toFixed(1)}" text-anchor="middle">${v}</text>`;
     });
     g += `<text class="eixo" x="${(pl + i * bw + bw / 2).toFixed(1)}" y="${H - (extra ? 20 : 10)}" text-anchor="middle">${m}</text>`;
@@ -6681,11 +6688,11 @@ function hdDia(iso) { const d = parseDt(iso); return d ? brasiliaDateStr(d) : nu
 function hdDados() {
   const cli = (document.getElementById('selClienteHistorico') || {}).value || '';
   const ok = r => r && isSuporte(r) && (!cli || r.clientOrg === cli);
-  const criados = {}, resolvidos = {}, vistosCri = new Set();
-  const contaCriado = r => { const k = String(r.protocol || r.id); if (vistosCri.has(k)) return; vistosCri.add(k); const d = hdDia(r.createdDate); if (d) criados[d] = (criados[d] || 0) + 1; };
-  Object.keys(RESOLVED_MONTHS).forEach(m => (RESOLVED_MONTHS[m] || []).forEach(r => { if (!ok(r)) return; contaCriado(r); const d = hdDia(r.resolvidoEm || r.resolvedIn); if (d) resolvidos[d] = (resolvidos[d] || 0) + 1; }));
+  const criados = {}, resolvidos = {}, itCri = {}, itRes = {}, vistosCri = new Set();
+  const contaCriado = r => { const k = String(r.protocol || r.id); if (vistosCri.has(k)) return; vistosCri.add(k); const d = hdDia(r.createdDate); if (d) { criados[d] = (criados[d] || 0) + 1; (itCri[d] = itCri[d] || []).push(r); } };
+  Object.keys(RESOLVED_MONTHS).forEach(m => (RESOLVED_MONTHS[m] || []).forEach(r => { if (!ok(r)) return; contaCriado(r); const d = hdDia(r.resolvidoEm || r.resolvedIn); if (d) { resolvidos[d] = (resolvidos[d] || 0) + 1; (itRes[d] = itRes[d] || []).push(r); } }));
   TICKETS.forEach(t => { if (ok(t)) contaCriado(t); });
-  return {criados, resolvidos, cli};
+  return {criados, resolvidos, itCri, itRes, cli};
 }
 function hdDias(periodo) {
   const hoje = brasiliaDateStr(NOW), [ay, am, ad] = hoje.split('-').map(Number), out = [];
@@ -6695,7 +6702,19 @@ function hdDias(periodo) {
   for (let d = 1; d <= ultimo; d++) { const s = fmt(new Date(Date.UTC(y, m - 1, d))); if (s <= hoje) out.push(s); }
   return out;
 }
-let hdTipo = 'linhas';
+let hdTipo = 'linhas', HD_ULT = null;
+function hdAbre(tipo, dia) {
+  if (!HD_ULT || typeof gerDrill !== 'function') return;
+  const dias = dia ? [dia] : HD_ULT.dias, col = m => [].concat.apply([], dias.map(d => m[d] || []));
+  const A = col(HD_ULT.itCri), F = col(HD_ULT.itRes), ida = new Set(A.map(r => String(r.protocol || r.id))), idf = new Set(F.map(r => String(r.protocol || r.id)));
+  const quando = dia ? dia.split('-').reverse().join('/') : 'no período';
+  const k = r => String(r.protocol || r.id);
+  if (tipo === 'a') return gerDrill({titulo: 'Chamados abertos ' + (dia ? 'em ' : '') + quando, itens: A, nota: 'Chamados <b>criados</b> ' + (dia ? 'no dia' : 'no período') + ', time Suporte, sem cancelados diretos.'});
+  if (tipo === 'f') return gerDrill({titulo: 'Chamados resolvidos ' + (dia ? 'em ' : '') + quando, itens: F, nota: 'Chamados que passaram para <b>Resolvido</b> ' + (dia ? 'no dia' : 'no período') + ' (inclui os fechados por falta de resposta, na data do fechamento).'});
+  const uni = [], vistos = new Set(); A.concat(F).forEach(r => { if (!vistos.has(k(r))) { vistos.add(k(r)); uni.push(r); } });
+  gerDrill({titulo: 'Saldo (abertos − resolvidos) ' + (dia ? 'em ' : '') + quando, itens: uni, nota: 'Saldo = abertos − resolvidos. Aqui estão os chamados que entram na conta: os criados e os resolvidos ' + (dia ? 'no dia' : 'no período') + '.',
+    tag: r => ida.has(k(r)) && idf.has(k(r)) ? 'Aberto e resolvido' : (ida.has(k(r)) ? 'Só aberto' : 'Só resolvido')});
+}
 function hdLinhas(info) {
   const W = 920, H = 320, pl = 40, pr = 14, pt = 16, pb = 44, ih = H - pt - pb, iw = W - pl - pr, n = info.length;
   const max = Math.max(4, ...info.map(x => Math.max(x.a, x.f))), passos = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000], passo = passos.find(p => p * 4 >= max) || 1000, teto = passo * 4;   // eixo com marcas redondas
@@ -6707,7 +6726,7 @@ function hdLinhas(info) {
   g += `<polygon points="${X(0).toFixed(1)},${Y(0)} ${pts('a')} ${X(n - 1).toFixed(1)},${Y(0)}" style="fill:var(--pink)" opacity=".13"/>`;
   g += `<polyline points="${pts('a')}" fill="none" style="stroke:var(--pink)" stroke-width="2.4" stroke-linejoin="round"/><polyline points="${pts('f')}" fill="none" style="stroke:var(--navy)" stroke-width="2.4" stroke-linejoin="round"/>`;
   info.forEach((x, i) => {
-    g += `<circle cx="${X(i).toFixed(1)}" cy="${Y(x.a).toFixed(1)}" r="3.4" style="fill:var(--pink)"><title>${x.dd}/${x.m} · abertos: ${x.a}</title></circle><circle cx="${X(i).toFixed(1)}" cy="${Y(x.f).toFixed(1)}" r="3.4" style="fill:var(--navy)"><title>${x.dd}/${x.m} · resolvidos: ${x.f}</title></circle>`;
+    g += `<circle onclick="hdAbre('a','${x.d}')" cx="${X(i).toFixed(1)}" cy="${Y(x.a).toFixed(1)}" r="5" style="fill:var(--pink);cursor:pointer"><title>${x.dd}/${x.m} · abertos: ${x.a}</title></circle><circle onclick="hdAbre('f','${x.d}')" cx="${X(i).toFixed(1)}" cy="${Y(x.f).toFixed(1)}" r="5" style="fill:var(--navy);cursor:pointer"><title>${x.dd}/${x.m} · resolvidos: ${x.f}</title></circle>`;
     if (n <= 16 || i % 2 === 0 || i === n - 1) g += `<text class="eixo" x="${X(i).toFixed(1)}" y="${H - 24}" text-anchor="middle">${x.dd}</text><text class="eixo" x="${X(i).toFixed(1)}" y="${H - 10}" text-anchor="middle" style="font-weight:600">${x.ini}</text>`;
   });
   return `<div class="hml-leg"><span><i style="background:var(--pink)"></i>Abertos</span><span><i style="background:var(--navy)"></i>Resolvidos</span><span style="color:var(--text3);">Fins de semana em cinza</span></div><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Chamados abertos e resolvidos por dia">${g}</svg>`;
@@ -6715,23 +6734,23 @@ function hdLinhas(info) {
 function hdRender() {
   const box = document.getElementById('hdCorpo'); if (!box) return;
   const sel = document.getElementById('hdPeriodo'), periodo = sel ? sel.value : 'ult30';
-  const {criados, resolvidos} = hdDados(), dias = hdDias(periodo);
+  const {criados, resolvidos, itCri, itRes} = hdDados(), dias = hdDias(periodo); HD_ULT = {itCri, itRes, dias};
   const SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'], INI = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
   const info = dias.map(d => { const [y, m, dd] = d.split('-').map(Number), dow = new Date(Date.UTC(y, m - 1, dd)).getUTCDay(); return {d, dd: String(dd).padStart(2, '0'), m: String(m).padStart(2, '0'), dow, ini: INI[dow], a: criados[d] || 0, f: resolvidos[d] || 0}; });
   const totA = info.reduce((s, x) => s + x.a, 0), totF = info.reduce((s, x) => s + x.f, 0);
   const uteis = info.filter(x => x.dow !== 0 && x.dow !== 6).length || 1;
   const kpis = `<div class="kpi-row" style="grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));">
-    ${gmKpi(totA, 'Abertos no período', '')}${gmKpi(totF, 'Resolvidos no período', '')}
-    ${gmKpi((totA - totF > 0 ? '+' : '') + (totA - totF), 'Saldo (abertos − resolvidos)', totA - totF > 0 ? 'warn' : '')}
-    ${gmKpi((totA / uteis).toFixed(1).replace('.', ','), 'Abertos por dia útil', '')}${gmKpi((totF / uteis).toFixed(1).replace('.', ','), 'Resolvidos por dia útil', '')}</div>`;
+    ${gmKpi(totA, 'Abertos no período', '', "hdAbre('a')")}${gmKpi(totF, 'Resolvidos no período', '', "hdAbre('f')")}
+    ${gmKpi((totA - totF > 0 ? '+' : '') + (totA - totF), 'Saldo (abertos − resolvidos)', totA - totF > 0 ? 'warn' : '', "hdAbre('s')")}
+    ${gmKpi((totA / uteis).toFixed(1).replace('.', ','), 'Abertos por dia útil', '', "hdAbre('a')")}${gmKpi((totF / uteis).toFixed(1).replace('.', ','), 'Resolvidos por dia útil', '', "hdAbre('f')")}</div>`;
   const grafico = hdTipo === 'barras' && typeof hmlBarras === 'function'
-    ? hmlBarras(info.map(x => x.dd), [{nome: 'Abertos', cor: 'var(--pink)', v: info.map(x => x.a)}, {nome: 'Resolvidos', cor: 'var(--navy)', v: info.map(x => x.f)}], info.map(x => x.ini))
+    ? hmlBarras(info.map(x => x.dd), [{nome: 'Abertos', cor: 'var(--pink)', v: info.map(x => x.a)}, {nome: 'Resolvidos', cor: 'var(--navy)', v: info.map(x => x.f)}], info.map(x => x.ini), (j, i) => "hdAbre('" + (j === 0 ? 'a' : 'f') + "','" + info[i].d + "')")
     : hdLinhas(info);
-  const linhas = info.slice().reverse().map(x => { const s = x.a - x.f; return `<tr class="${x.dow === 0 || x.dow === 6 ? 'hd-fim' : ''}"><td>${x.dd}/${x.m} <small style="color:var(--text3);">${SEM[x.dow]}</small></td><td class="num">${x.a}</td><td class="num">${x.f}</td><td class="num ${s > 0 ? 'hd-pos' : s < 0 ? 'hd-neg' : ''}">${s > 0 ? '+' : ''}${s}</td></tr>`; }).join('');
+  const linhas = info.slice().reverse().map(x => { const s = x.a - x.f; return `<tr class="${x.dow === 0 || x.dow === 6 ? 'hd-fim' : ''}"><td>${x.dd}/${x.m} <small style="color:var(--text3);">${SEM[x.dow]}</small></td><td class="num hd-cl" onclick="hdAbre('a','${x.d}')">${x.a}</td><td class="num hd-cl" onclick="hdAbre('f','${x.d}')">${x.f}</td><td class="num hd-cl ${s > 0 ? 'hd-pos' : s < 0 ? 'hd-neg' : ''}" onclick="hdAbre('s','${x.d}')">${s > 0 ? '+' : ''}${s}</td></tr>`; }).join('');
   const tg = document.getElementById('hdTipoToggle'); if (tg) tg.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.t === hdTipo));
   box.innerHTML = `${kpis}<div class="hml-graf hd-grafico">${grafico}</div>
     <details class="hd-det"><summary>Ver tabela por dia</summary><div class="hd-tabela"><table><thead><tr><th>Dia</th><th class="num">Abertos</th><th class="num">Resolvidos</th><th class="num">Saldo</th></tr></thead><tbody>${linhas}
-      <tr class="hd-total"><td>Total</td><td class="num">${totA}</td><td class="num">${totF}</td><td class="num">${totA - totF > 0 ? '+' : ''}${totA - totF}</td></tr></tbody></table></div></details>`;
+      <tr class="hd-total"><td>Total</td><td class="num hd-cl" onclick="hdAbre('a')">${totA}</td><td class="num hd-cl" onclick="hdAbre('f')">${totF}</td><td class="num hd-cl" onclick="hdAbre('s')">${totA - totF > 0 ? '+' : ''}${totA - totF}</td></tr></tbody></table></div></details>`;
 }
 function hdMudaTipo(t) { hdTipo = t; hdRender(); }
 {
@@ -8693,6 +8712,105 @@ computeIndicadores = function (items) {
   const reincidencia = base.filter(r => foiReaberto(r)).length;
   return { total, mttrH, pctSla, comSlaLength: comSla.length, reincidencia, pctReincidencia: total ? Math.round(reincidencia / total * 100) : 0 };
 };
+
+// ===== HOMOLOGACAO v29: painel de detalhe generico =====
+var GRD = null, GER_REG = {};
+var GR_DIMS = [['tecnico', 'Técnico'], ['cliente', 'Cliente'], ['categoria', 'Categoria'], ['urgencia', 'Urgência'], ['equipe', 'Equipe'], ['status', 'Status'], ['mes', 'Mês de abertura']];
+function grFechado(r) { return ['Resolvido', 'Fechado', 'Cancelado'].indexOf(r.status) !== -1 || !!(r.resolvidoEm || r.resolvedIn); }
+function grLinhas(o) {
+  const vistos = new Set(), out = [];
+  (o.itens || []).forEach(r => {
+    if (!r) return; const k = String(r.protocol || r.id); if (vistos.has(k)) return; vistos.add(k);
+    const sla = parseDt(r.slaSolutionDate), res = parseDt(r.resolvidoEm || r.resolvedIn), cri = parseDt(r.createdDate), fech = grFechado(r);
+    let atraso = null, sit = 'sem';
+    if (sla) { const ref = fech && res ? res : NOW; atraso = (ref - sla) / 36e5; sit = atraso > 0 ? 'fora' : 'no'; }
+    out.push({ r: r, id: r.id, prot: r.protocol, assunto: r.subject || '', cliente: r.clientOrg || 'Sem cliente', tecnico: r.ownerName || 'Sem analista', equipe: r.ownerTeam || 'Sem equipe',
+      categoria: r.category || 'Sem categoria', urgencia: r.urgency || 'Sem urgência', status: r.status || '', criado: cri, resolvido: fech ? res : null, sla: sla, atraso: atraso, sit: sit, est: !!r.slaEstimado,
+      mes: cri ? brasiliaDateStr(cri).slice(0, 7).split('-').reverse().join('/') : '-',
+      grupo: o.tag ? o.tag(r) : (fech ? 'Resolvidos' : 'Em aberto') });
+  });
+  return out;
+}
+function gerDrill(o) {
+  GRD = { o: o, linhas: grLinhas(o), dim: 'tecnico', f: null, sel: null, dsort: { col: 'n', dir: -1 }, lsort: { col: 'criado', dir: -1 }, mostrar: 50, dtodos: false };
+  document.getElementById('painelExecTitle').textContent = o.titulo;
+  const lista = document.getElementById('painelExecTbody'); const pn = lista && lista.closest('.panel'); if (pn) pn.style.display = 'none';
+  document.getElementById('painelExecKpis').style.gridTemplateColumns = 'repeat(5, 1fr)';
+  document.getElementById('painelExecOverlay').classList.add('open');
+  CURRENT_MODAL_KIND = GRD.linhas.some(l => l.resolvido) ? 'hist' : 'open';
+  grRender();
+}
+function grBase() { return GRD.linhas.filter(l => !GRD.f || (GRD.f.k === 'grupo' ? l.grupo === GRD.f.v : l.sit === GRD.f.v)); }
+function grVis() { return grBase().filter(l => !GRD.sel || l[GRD.sel.dim] === GRD.sel.val); }
+function grRender() {
+  const S = GRD; if (!S) return;
+  const todas = S.linhas, vis = grVis();
+  document.getElementById('painelExecCount').textContent = vis.length + ' de ' + todas.length + ' chamado(s)';
+  CURRENT_MODAL_ITEMS = vis.map(l => l.r);
+  const grupos = []; todas.forEach(l => { if (grupos.indexOf(l.grupo) === -1) grupos.push(l.grupo); });
+  const cG = g => todas.filter(l => l.grupo === g).length, cS = s => todas.filter(l => l.sit === s).length;
+  const kp = (cls, n, rot, hint, k, v) => '<div class="kpi sl-kpi ' + cls + (S.f && S.f.k === k && S.f.v === v ? ' sel' : '') + '" tabindex="0" role="button" onclick="grFiltro(' + jsStr(k) + ',' + jsStr(v) + ')" title="Clique para filtrar a lista"><div class="value">' + n + '</div><div class="label">' + rot + '</div>' + (hint ? '<div class="hint">' + hint + '</div>' : '') + '</div>';
+  const tec = new Set(todas.map(l => l.tecnico)).size, cli = new Set(todas.map(l => l.cliente)).size, comSla = cS('no') + cS('fora');
+  let kh = kp('', todas.length, 'Chamados', 'clique para ver todos', '', '');
+  grupos.slice(0, 2).forEach(g => { kh += kp('', cG(g), esc(g), todas.length ? Math.round(100 * cG(g) / todas.length) + '% do total' : '', 'grupo', g); });
+  while (kh.split('class="kpi sl-kpi').length < 4) kh += '<div class="kpi sl-kpi"><div class="value">–</div><div class="label">&nbsp;</div></div>';
+  kh += kp(cS('fora') ? 'danger' : 'ok', cS('fora'), 'Fora do prazo (SLA)', comSla ? Math.round(100 * cS('fora') / comSla) + '% dos ' + comSla + ' com SLA' : 'sem chamados com SLA', 'sit', 'fora');
+  kh += '<div class="kpi sl-kpi"><div class="value">' + tec + ' · ' + cli + '</div><div class="label">Técnicos · Clientes</div><div class="hint">quantos aparecem aqui</div></div>';
+  document.getElementById('painelExecKpis').innerHTML = kh;
+  // quebra por dimensao
+  const g = {}; todas.forEach(l => { const k = l[S.dim]; const x = g[k] || (g[k] = { k: k, n: 0, fora: 0, comSla: 0, ab: 0 }); x.n++; if (l.sit === 'fora') x.fora++; if (l.sit !== 'sem') x.comSla++; if (!grFechado(l.r)) x.ab++; });
+  const rowsD = Object.values(g); rowsD.forEach(x => { x.pct = x.comSla ? 100 * (x.comSla - x.fora) / x.comSla : null; x.res = x.n - x.ab; });
+  const ds = S.dsort; rowsD.sort((a, b) => { const A = ds.col === 'nome' ? a.k : (a[ds.col] === null ? -1 : a[ds.col]), B = ds.col === 'nome' ? b.k : (b[ds.col] === null ? -1 : b[ds.col]); return (typeof A === 'string' ? A.localeCompare(B, 'pt-BR') : A - B) * ds.dir || b.n - a.n; });
+  const lim = S.dtodos ? rowsD.length : 15;
+  const th = (c, t) => '<th data-own="1" onclick="grDSort(' + jsStr(c) + ')">' + t + (ds.col === c ? (ds.dir < 0 ? ' \u25BC' : ' \u25B2') : '') + '</th>';
+  const dimTabs = '<div class="sl-tabs">' + GR_DIMS.map(d => '<span class="sl-tab' + (S.dim === d[0] ? ' on' : '') + '" onclick="grDim(' + jsStr(d[0]) + ')">' + d[1] + '</span>').join('') + '</div>';
+  const nomeDim = GR_DIMS.find(d => d[0] === S.dim)[1];
+  const tabD = '<div class="sl-sc"><table class="sl-tb"><thead><tr>' + th('nome', nomeDim) + th('n', 'Chamados') + th('ab', 'Em aberto') + th('res', 'Resolvidos') + th('fora', 'Fora do prazo') + th('pct', '% no prazo') + '<th data-own="1">Distribuição</th></tr></thead><tbody>' +
+    rowsD.slice(0, lim).map(x => '<tr class="sl-r' + (S.sel && S.sel.dim === S.dim && S.sel.val === x.k ? ' sel' : '') + '" onclick="grSel(' + jsStr(S.dim) + ',' + jsStr(x.k) + ')"><td>' + esc(x.k) + '</td><td>' + x.n + '</td><td>' + x.ab + '</td><td>' + x.res + '</td><td' + (x.fora ? ' class="sl-bad"' : '') + '>' + x.fora + '</td><td class="' + (x.pct === null ? '' : (x.pct >= 95 ? 'sl-ok' : (x.pct < 85 ? 'sl-bad' : 'sl-warn'))) + '">' + (x.pct === null ? '–' : Math.round(x.pct) + '%') + '</td><td><span class="sl-stack"><i style="width:' + (100 * x.res / x.n).toFixed(1) + '%; background:#22c3a0;"></i><i style="width:' + (100 * x.ab / x.n).toFixed(1) + '%; background:#f5b942;"></i></span></td></tr>').join('') + '</tbody></table></div>' +
+    (rowsD.length > 15 ? '<div style="margin-top:6px; font-size:12px;"><span class="sl-lnk" onclick="grTodos()">' + (S.dtodos ? 'Mostrar só os 15 primeiros' : 'Ver todos os ' + rowsD.length) + '</span></div>' : '') +
+    '<div class="panel-sub" style="margin-top:4px;">Distribuição: verde = resolvidos, amarelo = em aberto.</div>';
+  const chips = (S.f ? '<span class="sl-chip">' + esc(S.f.k === 'sit' ? 'Fora do prazo' : S.f.v) + ' <b onclick="grFiltro(\'\',\'\')">✕</b></span>' : '') + (S.sel ? '<span class="sl-chip">' + esc(GR_DIMS.find(d => d[0] === S.sel.dim)[1]) + ': ' + esc(S.sel.val) + ' <b onclick="grSel(null,null)">✕</b></span>' : '');
+  // lista
+  const ls = S.lsort, colsL = [['prot', 'Chamado'], ['assunto', 'Assunto'], ['cliente', 'Cliente'], ['tecnico', 'Técnico'], ['categoria', 'Categoria'], ['urgencia', 'Urgência'], ['status', 'Status'], ['criado', 'Aberto em'], ['resolvido', 'Resolvido em'], ['sla', 'Prazo SLA'], ['atraso', 'Atraso / folga']];
+  if (S.o.tag) colsL.splice(1, 0, ['grupo', 'Motivo']);
+  const val = (l, c) => (c === 'prot' ? Number(l.id) : l[c]);
+  const ord = vis.slice().sort((a, b) => { const A = val(a, ls.col), B = val(b, ls.col); const va = A === null || A === undefined ? -Infinity : (A instanceof Date ? +A : A), vb = B === null || B === undefined ? -Infinity : (B instanceof Date ? +B : B);
+    return (typeof va === 'string' ? va.localeCompare(vb, 'pt-BR') : va - vb) * ls.dir; });
+  const dd = d => d ? new Date(d.getTime() - 3 * 3600000).toISOString().slice(0, 16).replace('T', ' ').replace(/(\d{4})-(\d{2})-(\d{2})/, '$3/$2/$1') : '-';
+  const lnk = (dim, v) => '<span class="sl-lnk" onclick="grSel(' + jsStr(dim) + ',' + jsStr(v) + ')" title="Filtrar por este valor">' + esc(v) + '</span>';
+  const tabL = '<div class="sl-sc" style="max-height:420px;"><table class="sl-tb"><thead><tr>' + colsL.map(c => '<th data-own="1" onclick="grLSort(' + jsStr(c[0]) + ')">' + c[1] + (ls.col === c[0] ? (ls.dir < 0 ? ' \u25BC' : ' \u25B2') : '') + '</th>').join('') + '</tr></thead><tbody>' +
+    ord.slice(0, S.mostrar).map(l => '<tr><td class="l">' + ticketLink(l.id, l.prot) + '</td>' + (S.o.tag ? '<td class="l">' + esc(l.grupo) + '</td>' : '') + '<td class="l">' + esc(l.assunto.slice(0, 70)) + '</td><td class="l">' + lnk('cliente', l.cliente) + '</td><td class="l">' + lnk('tecnico', l.tecnico) + '</td><td class="l">' + lnk('categoria', l.categoria) + '</td><td class="l">' + lnk('urgencia', l.urgencia) + '</td><td class="l">' + lnk('status', l.status) + '</td><td>' + dd(l.criado) + '</td><td>' + dd(l.resolvido) + '</td><td>' + dd(l.sla) + (l.est ? ' <small>(est.)</small>' : '') + '</td><td class="' + (l.atraso === null ? '' : (l.atraso > 0 ? 'sl-bad' : 'sl-ok')) + '">' + slFmtH(l.atraso) + '</td></tr>').join('') + '</tbody></table></div>' +
+    (ord.length > S.mostrar ? '<div style="margin-top:6px; font-size:12px;"><span class="sl-lnk" onclick="grMais()">Mostrar mais 100 (' + (ord.length - S.mostrar) + ' restantes)</span> · a lista completa sai no botão Excel</div>' : '');
+  const nota = S.o.nota ? '<div class="sl-esc"><span>' + S.o.nota + '</span></div>' : '';
+  document.getElementById('painelExecCharts').innerHTML = '<div class="sl-wrap" style="flex-basis:100%; width:100%;">' + nota +
+    '<div class="panel" style="min-height:unset;"><h2>Por ' + nomeDim.toLowerCase() + '</h2><div class="panel-sub">Clique na linha para filtrar a lista abaixo; no cabeçalho para ordenar. Troque a visão nas abas.</div>' + dimTabs + tabD + '</div>' +
+    '<div class="panel" style="min-height:unset;"><h2>Chamados</h2><div class="panel-sub">' + (chips || 'Sem filtro') + ' — clique em cliente, técnico, categoria, urgência ou status para filtrar.</div>' + tabL + '</div></div>';
+}
+function grFiltro(k, v) { if (!GRD) return; GRD.f = (!k || (GRD.f && GRD.f.k === k && GRD.f.v === v)) ? null : { k: k, v: v }; GRD.mostrar = 50; grRender(); }
+function grDim(d) { GRD.dim = d; GRD.dtodos = false; grRender(); }
+function grSel(dim, val) { GRD.sel = (dim && !(GRD.sel && GRD.sel.dim === dim && GRD.sel.val === val)) ? { dim: dim, val: val } : null; GRD.mostrar = 50; grRender(); }
+function grDSort(c) { const d = GRD.dsort; GRD.dsort = { col: c, dir: d.col === c ? -d.dir : (c === 'nome' ? 1 : -1) }; grRender(); }
+function grLSort(c) { const d = GRD.lsort; GRD.lsort = { col: c, dir: d.col === c ? -d.dir : (['atraso', 'sla', 'criado', 'resolvido'].indexOf(c) >= 0 ? -1 : 1) }; grRender(); }
+function grTodos() { GRD.dtodos = !GRD.dtodos; grRender(); }
+function grMais() { GRD.mostrar += 100; grRender(); }
+function gerAbre(key) { const d = GER_REG[key]; if (d) gerDrill({ titulo: d.t, itens: typeof d.i === 'function' ? d.i() : d.i, nota: d.nota, tag: d.tag }); }
+
+// kpiTileStatic(cls, valor, rotulo, dica, {t, i, nota}) -> clicavel quando recebe o 5o argumento
+(function ligaGer() {
+  const _k = kpiTileStatic;
+  kpiTileStatic = function (cls, count, label, hint, drill) {
+    const h = _k(cls, count, label, hint);
+    if (!drill || !drill.i) return h;
+    const key = String(drill.t || label) + '|' + String(label); GER_REG[key] = drill;
+    return h.replace('<div class="kpi ', '<div data-ger="1" tabindex="0" role="button" onclick="gerAbre(' + jsStr(key) + ')" onkeydown="if(event.key===\'Enter\')gerAbre(' + jsStr(key) + ')" class="kpi ');
+  };
+  const resetaPainel = () => { GRD = null; };
+  const _rpe = renderPainelExecutivo;
+  renderPainelExecutivo = function () { resetaPainel(); return _rpe.apply(this, arguments); };
+})();
+try { renderPainelTms(); } catch (e) {}
+try { renderClienteReport(); } catch (e) {}
+try { renderHistoricoMes((document.getElementById('selClienteHistorico') || {}).value || null); } catch (e) {}
 
 renderGestaoMelhorias();
 
