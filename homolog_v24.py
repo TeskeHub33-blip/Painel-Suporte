@@ -54,6 +54,27 @@ function fvBrt(s) {
 }
 function fvClasse(lista, txt) { for (let i = 0; i < lista.length - 1; i++) if (lista[i].re.test(txt)) return lista[i].k; return lista[lista.length - 1].k; }
 function fvTipo(k) { return FV_TIPOS.find(t => t.k === k) || FV_TIPOS[FV_TIPOS.length - 1]; }
+// Para os chamados de categoria Duvida: sobre o que e' a duvida (resumo curto), pelo assunto. Ignora os temas genericos.
+var FV_DUV_IGNORA = { duv: 1, err: 1, semass: 1, out: 1 };
+function fvSubDuvida(t) {
+  const txt = fvNorm(t.assunto).replace(/[^a-z0-9\- ]+/g, ' ');
+  const r = FV_TEMAS.find(x => !FV_DUV_IGNORA[x.k] && x.re && x.re.test(txt));
+  return r ? r.nome : 'Geral / sem assunto claro';
+}
+// Resumo das 3 principais categorias do Movidesk de um grupo de chamados; na Duvida, mostra as 2 duvidas mais comuns.
+function fvTop3Categorias(arr) {
+  if (!arr.length) return '<span style="opacity:.5;">-</span>';
+  const c = {}; arr.forEach(t => { c[t.cat] = (c[t.cat] || []).concat([t]); });
+  return Object.keys(c).sort((a, b) => c[b].length - c[a].length).slice(0, 3).map(cat => {
+    const grupo = c[cat], pct = Math.round(100 * grupo.length / arr.length);
+    let det = '';
+    if (/^d.vida/i.test(cat)) {
+      const d = {}; grupo.forEach(t => { const k = fvSubDuvida(t); d[k] = (d[k] || 0) + 1; });
+      det = ' <span style="opacity:.75;">(' + Object.keys(d).sort((a, b) => d[b] - d[a]).slice(0, 2).map(k => esc(k) + ' ' + Math.round(100 * d[k] / grupo.length) + '%').join('; ') + ')</span>';
+    }
+    return '<div><b>' + esc(cat) + '</b> ' + pct + '%' + det + '</div>';
+  }).join('');
+}
 function fvTema(k) { return FV_TEMAS.find(t => t.k === k) || FV_TEMAS[FV_TEMAS.length - 1]; }
 // Todos os chamados do Suporte criados desde jan/2026 (resolvidos + abertos), sem repetir.
 function fvBase() {
@@ -265,11 +286,11 @@ function fvCamadaGeral(D) {
     const arr = D.tk.filter(t => t.tipo === tp.k), emT = tp.fat ? D.emis[tp.fat] : null, eoT = arr.filter(t => t.cat === 'Erro Operacional').length;
     const c = {}; arr.forEach(t => { c[t.tema] = (c[t.tema] || 0) + 1; });
     const top = Object.keys(c).sort((a, b) => c[b] - c[a])[0];
-    return { tp: tp, ch: arr.length, em: emT, eo: eoT, razao: emT && arr.length ? emT / arr.length : null, tema: top };
+    return { tp: tp, ch: arr.length, em: emT, eo: eoT, razao: emT && arr.length ? emT / arr.length : null, tema: top, cats: fvTop3Categorias(arr) };
   }).filter(r => r.ch || r.em);
   const max = Math.max.apply(null, linhas.map(r => r.ch).concat([1]));
-  const tabela = '<table class="fv-tab"><thead><tr><th>Tipo de documento</th><th>Chamados</th><th>Erro operacional</th><th>Emissões</th><th>Emissões por chamado</th><th style="text-align:left;">Tema principal</th></tr></thead><tbody>' + linhas.map(r =>
-    '<tr class="cl" onclick="fvIr(' + jsStr(r.tp.k) + ',null,null)"><td><i class="fv-pt" style="background:' + r.tp.cor + ';"></i>' + esc(r.tp.nome) + '</td><td>' + fvN(r.ch) + '<i class="fv-bar" style="width:' + Math.max(2, Math.round(60 * r.ch / max)) + 'px; background:' + r.tp.cor + ';"></i></td><td>' + fvN(r.eo) + '</td><td>' + (r.em == null ? '<span style="opacity:.5;">-</span>' : fvN(r.em)) + '</td><td>' + (r.razao ? fvN(Math.round(r.razao)) : '<span style="opacity:.5;">-</span>') + '</td><td style="text-align:left; white-space:normal;">' + (r.tema ? esc(fvTema(r.tema).nome) : '-') + '</td></tr>').join('') + '</tbody></table>';
+  const tabela = '<table class="fv-tab"><thead><tr><th>Tipo de documento</th><th>Chamados</th><th>Erro operacional</th><th>Emissões</th><th>Emissões por chamado</th><th style="text-align:left;">3 principais categorias</th></tr></thead><tbody>' + linhas.map(r =>
+    '<tr class="cl" onclick="fvIr(' + jsStr(r.tp.k) + ',null,null)"><td><i class="fv-pt" style="background:' + r.tp.cor + ';"></i>' + esc(r.tp.nome) + '</td><td>' + fvN(r.ch) + '<i class="fv-bar" style="width:' + Math.max(2, Math.round(60 * r.ch / max)) + 'px; background:' + r.tp.cor + ';"></i></td><td>' + fvN(r.eo) + '</td><td>' + (r.em == null ? '<span style="opacity:.5;">-</span>' : fvN(r.em)) + '</td><td>' + (r.razao ? fvN(Math.round(r.razao)) : '<span style="opacity:.5;">-</span>') + '</td><td style="text-align:left; white-space:normal;">' + r.cats + '</td></tr>').join('') + '</tbody></table>';
   const lista = fvClientes(D, null, null);
   return '<div class="kpi-row" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));">' +
     fvKpi(fvN(em), 'Emissões', 'CT-e + NFS-e + Sistêmico + GNRE') + fvKpi(fvN(total), 'Chamados abertos', 'Suporte, sem cancelados diretos') + fvKpi(total ? fvN(Math.round(em / total)) : '-', 'Emissões por chamado', 'quanto maior, melhor') +
