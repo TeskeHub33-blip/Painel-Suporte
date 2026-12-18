@@ -1199,6 +1199,7 @@ const FILTERS = {{
   // Somente chamados com a equipe de Suporte (Suporte e fila do N2): Implantacao, CS e demais equipes nao entram.
   venceEm1Hora: t => AGING_EQUIPES.indexOf(t.ownerTeam) !== -1 && t._slaHoursLeft !== null && t._slaHoursLeft > 0 && t._slaHoursLeft <= 1,
   venceHoje: t => AGING_EQUIPES.indexOf(t.ownerTeam) !== -1 && t._sla !== null && brasiliaDateStr(t._sla) === TODAY_STR,
+  slaVencidos: t => AGING_EQUIPES.indexOf(t.ownerTeam) !== -1 && t._slaVencido,
   // Aging (22/10/2026): alem do Suporte, inclui a fila do N2 (equipe 'Suporte N2') e os chamados 'Aguardando Terceiros'.
   bouncing: t => AGING_EQUIPES.indexOf(t.ownerTeam) !== -1 && AGING_STATUS.indexOf(t.status) !== -1 && t._hoursSinceUpdate !== null && t._hoursSinceUpdate >= 48,
   priorizados: t => isSuporte(t) && t._isPriorizado
@@ -1418,6 +1419,7 @@ const LABELS = {{
   aguardandoCliente: 'Aguardando cliente',
   venceEm1Hora: 'Vencem em 1 hora',
   venceHoje: 'Vencem hoje',
+  slaVencidos: 'SLA vencido agora',
   bouncing: 'Aging — parado ha mais de 2 dias (Em atendimento, fila N2 e terceiros)',
   priorizados: 'Priorizados (WhatsApp)',
   naoAtualizadosHoje: 'Nao atualizados hoje',
@@ -2507,6 +2509,7 @@ const emAtendimento = apply('emAtendimento');
 const aguardandoCliente = apply('aguardandoCliente');
 const venceEm1Hora = apply('venceEm1Hora');
 const venceHoje = apply('venceHoje');
+const slaVencidos = apply('slaVencidos');
 const bouncing = apply('bouncing');
 const priorizados = apply('priorizados');
 const naoAtualizadosHoje = apply('naoAtualizadosHoje');
@@ -2530,6 +2533,7 @@ document.getElementById('kpiRow').innerHTML =
   kpiTile(incidenteGeral.length === 0 ? 'ok' : 'danger', incidenteGeral.length, 'Indisponibilidade', 'incidenteGeral', 'Novos/em atendimento com sistema inoperante, instabilidade ou travamento geral; ou pico de clientes (3+ em 60 min)') +
   kpiTile(corPorFaixa(venceEm1Hora.length, 0, 5), venceEm1Hora.length, 'Vencem em 1 hora', 'venceEm1Hora') +
   kpiTile(corPorFaixa(venceHoje.length, 5, 20), venceHoje.length, 'Vencem hoje', 'venceHoje') +
+  kpiTile(corPorFaixa(slaVencidos.length, 0, 10), slaVencidos.length, 'SLA vencido agora', 'slaVencidos') +
   kpiTile(corPorFaixa(bouncing.length, 0, 10), bouncing.length, 'Aging (&gt;2 dias)', 'bouncing');
 
 
