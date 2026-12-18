@@ -1,4 +1,4 @@
-﻿*.json
+*.json
 *.log
 *.docx
 *.txt
@@ -25,6 +25,7 @@ dashboard_suporte.html
 !pesquisa_satisfacao.json
 !sensedata_nps.json
 !ciot_mensal.json
+!metas_bonus.json
 !ultimo_comentario.json
 
 !config_automacao.json

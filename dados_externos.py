@@ -153,4 +153,10 @@ def montar_dados(valores, now_br, now_iso, base_dir):
             d['bugs_azure'] = json.load(f)
     except Exception:
         d['bugs_azure'] = []
+    # Indicadores do bonus do Suporte (e-NPS, turnover, artigos KCS) vindos da planilha de metas do RH — metas_bonus.json.
+    try:
+        with open(os.path.join(base_dir, 'metas_bonus.json'), encoding='utf-8') as f:
+            d['metas_bonus'] = json.load(f)
+    except Exception:
+        d['metas_bonus'] = None
     return d

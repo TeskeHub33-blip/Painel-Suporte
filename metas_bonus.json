@@ -1,0 +1,24 @@
+{
+  "atualizado_em": "2026-12-18",
+  "fonte": "Planilha 'Acompanhamento - Metas 2026' (RH), aba Operacoes, linhas do Suporte; KCS total informado pelo responsavel em 18/12/2026",
+  "meses": ["2026-01","2026-02","2026-03","2026-04","2026-05","2026-06","2026-07","2026-08","2026-09","2026-10","2026-11","2026-12"],
+  "kcs": {
+    "meta": 100,
+    "mensal": [0,10,10,10,10,10,5,9,26,null,null,null],
+    "total_atual": 162,
+    "nota": "A planilha chega a 90 artigos ate setembro; o total de 162 foi informado em 18/12/2026 (out a dez somam 72)."
+  },
+  "sla": {
+    "meta": 95,
+    "planilha": [89,88,88,88,90,91,91,93,93,null,null,null]
+  },
+  "enps": {
+    "meta": 80,
+    "medicoes": [{"mes":"2026-04","valor":100},{"mes":"2026-08","valor":92.9},{"mes":"2026-09","valor":76.9}],
+    "nota": "Uma nova pesquisa esta em andamento; a media considera so as medicoes ja lancadas na planilha."
+  },
+  "turnover": {
+    "meta": 12,
+    "mensal": [8.33,0,16.67,9.09,0,0,6.45,7.41,0,null,null,null]
+  }
+}

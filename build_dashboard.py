@@ -890,6 +890,7 @@ tr.clickable-row:hover td {{ background: rgba(255,255,255,0.03); }}
             <button type="button" class="active" data-modo="mes" onclick="setEmissoesModo('mes')">Mensal</button>
             <button type="button" data-modo="tri" onclick="setEmissoesModo('tri')">Trimestre</button>
             <button type="button" data-modo="ytd" onclick="setEmissoesModo('ytd')">YTD</button>
+            {'<button type="button" data-modo="ytdmm" onclick="setEmissoesModo(' + chr(39) + 'ytdmm' + chr(39) + ')" title="Acumulado do ano, mes a mes, contra o mesmo acumulado de 2025">YTD mês a mês</button>' if HOMOLOG else ''}
           </span>
         </h2>
         <div class="panel-sub" id="emissoesSub"></div>
@@ -3685,6 +3686,8 @@ function renderEmissoes() {{
     for (let m = 1; m <= ultimoMesChamados; m++) periodos.push(periodo(NOMES[m-1], [m], false));
   }} else if (emissoesModo === 'tri') {{
     for (let q = 1; q <= 4 && q * 3 <= ultimoMes; q++) periodos.push(periodo(`Q${{q}} · ${{NOMES[q*3-3].slice(0,3)}} a ${{NOMES[q*3-1].slice(0,3)}}`, [q*3-2, q*3-1, q*3], true));
+  }} else if (emissoesModo === 'ytdmm') {{
+    for (let m = 1; m <= ultimoMes; m++) periodos.push(periodo(m === 1 ? NOMES[0] : `Jan a ${{NOMES[m-1].slice(0,3)}}`, Array.from({{length: m}}, (_, i) => i + 1), false));
   }} else {{
     periodos.push(periodo(`YTD · ${{NOMES[0].slice(0,3)}} a ${{NOMES[ultimoMes-1].slice(0,3)}}`, Array.from({{length: ultimoMes}}, (_, i) => i + 1), false));
   }}
@@ -3727,6 +3730,15 @@ function renderEmissoes() {{
     return `<tr style="${{estilo}}"><td>${{rotulo}}</td>${{cel(p.a25, key, f)}}${{cel(p.a26, key, f)}}<td class="num">${{varTxt(a26v, valor(p.a25, key), bomSobe)}}</td></tr>`;
   }};
   const linhaMes = (m) => `<tr class="mes-detalhe"><td>↳ ${{m.nome}}</td>${{cel(m.a25, 'total', fmt)}}${{cel(m.a26, 'total', fmt)}}<td class="num">${{varTxt(valor(m.a26, 'total'), valor(m.a25, 'total'), true)}}</td></tr>`;
+  if (emissoesModo === 'ytdmm') {{
+    const grupos = [['Documentos emitidos', 'total', fmt, true], ['Chamados abertos', 'chamados', fmt, false], ['Documentos por chamado', 'docsPorChamado', fmt, true], ['Chamados por cliente', 'chamadosPorCliente', fmt1, false]];
+    const trio = (p, key, f, bom) => `<td class="num">${{f(valor(p.a25, key))}}</td><td class="num">${{f(valor(p.a26, key))}}</td><td class="num">${{varTxt(valor(p.a26, key), valor(p.a25, key), bom)}}</td>`;
+    sub.textContent = 'Acumulado do ano até cada mês (jan até o mês) contra o mesmo acumulado de 2025.';
+    box.innerHTML = `<div style="overflow-x:auto;"><table class="no-sort"><thead><tr><th rowspan="2">Acumulado</th>${{grupos.map(g => `<th colspan="3" style="text-align:center; border-left:1px solid var(--panel-border);">${{g[0]}}</th>`).join('')}}</tr>
+      <tr>${{grupos.map(() => '<th class="num" style="border-left:1px solid var(--panel-border);">2025</th><th class="num">2026</th><th class="num">Var.</th>').join('')}}</tr></thead>
+      <tbody>${{periodos.map(p => `<tr><td>${{p.titulo}}</td>${{grupos.map(g => trio(p, g[1], g[2], g[3])).join('')}}</tr>`).join('')}}</tbody></table></div>`;
+    return;
+  }}
   const cards = periodos.map(p => {{
     const corpo = LINHAS.map(l => {{
       const base = linha(l[0], l[1], l[2], l[3], l[4], p);
@@ -3991,7 +4003,7 @@ function initReuniaoMensal() {{
 
   // KPIs de SLA mensal (um por mes, mais recente primeiro)
   const linhasParaKpi = linhas.slice().reverse();
-  document.getElementById('kpiReuniaoMensalSla').innerHTML = linhasParaKpi.map(l =>
+  document.getElementById('kpiReuniaoMensalSla').innerHTML = (typeof renderMetasBonus === 'function') ? renderMetasBonus() : linhasParaKpi.map(l =>
     kpiTileStatic(l.pctSla !== null && l.pctSla < 70 ? 'danger' : 'ok', `${{l.pctSla}}%`, `SLA no prazo — ${{l.label}}`, `${{l.total}} chamados resolvidos no mes`)
   ).join('');
 
