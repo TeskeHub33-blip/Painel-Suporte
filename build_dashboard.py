@@ -1652,11 +1652,11 @@ function renderPainelExecutivo(title, items, opts) {{
   const ind = computeIndicadores(items);
   const pctPrimeira = items.length ? Math.round(items.filter(isPrimeiraResposta).length / items.length * 100) : 0;
   document.getElementById('painelExecKpis').innerHTML =
-    kpiTileStatic('neutral', items.length, 'Total de chamados', '') +
-    kpiTileStatic('warn', ind.mttrH !== null ? fmtH(ind.mttrH) : '-', 'Tempo medio de atendimento', `${{items.filter(r=>r.createdDate && r.resolvedIn).length}} com tempo calculavel`) +
-    kpiTileStatic(ind.pctSla !== null && ind.pctSla < 70 ? 'danger' : 'ok', ind.pctSla !== null ? `${{ind.pctSla}}%` : '-', 'SLA no prazo', `${{ind.comSlaLength}} com SLA definido`) +
-    kpiTileStatic('neutral', `${{pctPrimeira}}%`, '% 1a resposta', '') +
-    kpiTileStatic(ind.reincidencia > 0 ? 'danger' : 'ok', ind.reincidencia, 'Reincidencia (reabertos)', `${{ind.pctReincidencia}}% do total`);
+    kpiTileStatic('neutral', items.length, 'Total de chamados', '', {{ t: title, i: items }}) +
+    kpiTileStatic('warn', ind.mttrH !== null ? fmtH(ind.mttrH) : '-', 'Tempo medio de atendimento', `${{items.filter(r=>r.createdDate && r.resolvedIn).length}} com tempo calculavel`, {{ t: title + ' — com tempo calculável', i: items.filter(r=>r.createdDate && r.resolvedIn) }}) +
+    kpiTileStatic(ind.pctSla !== null && ind.pctSla < 70 ? 'danger' : 'ok', ind.pctSla !== null ? `${{ind.pctSla}}%` : '-', 'SLA no prazo', `${{ind.comSlaLength}} com SLA definido`, {{ t: title + ' — com SLA definido', i: items.filter(entraSla) }}) +
+    kpiTileStatic('neutral', `${{pctPrimeira}}%`, '% 1a resposta', '', {{ t: title + ' — 1ª resposta', i: items.filter(isPrimeiraResposta) }}) +
+    kpiTileStatic(ind.reincidencia > 0 ? 'danger' : 'ok', ind.reincidencia, 'Reincidencia (reabertos)', `${{ind.pctReincidencia}}% do total`, {{ t: title + ' — reabertos', i: items.filter(r => foiReaberto(r)) }});
 
   const porTecnico = topNPorChave(items, r => r.ownerName, 10);
   const porCliente = topNPorChave(items, r => r.clientOrg, 10);
@@ -2640,12 +2640,12 @@ function renderPainelTms() {{
   el.innerHTML = `<h2>🏢 TMS Admin <span style="font-weight:400; font-size:12px; color:var(--text3);">— ${{TMS.set.size}} cliente(s) tratados à parte</span></h2>
     <div class="panel-sub">Indicadores só dos clientes TMS Admin. ${{onde ? 'Eles não entram nos demais números de: ' + esc(onde) + '.' : 'Hoje eles continuam entrando nos demais números do painel.'}}</div>
     <div class="kpi-row" style="grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-top:8px;">
-      ${{kpiTileStatic('', ab.length, 'Abertos agora', `${{novos}} novos · ${{emAt}} em atendimento · ${{aguard}} aguardando cliente`)}}
-      ${{kpiTileStatic(atras ? 'danger' : 'ok', atras, 'Fora do prazo (SLA)', `${{venceHoje}} vencem hoje`)}}
-      ${{kpiTileStatic('', hojeRes.length, 'Resolvidos hoje', '')}}
-      ${{kpiTileStatic('', mesRes.length, 'Resolvidos no mês', `${{st.pctPrimeira}}% na 1ª resposta`)}}
-      ${{kpiTileStatic(sla.pct !== null && sla.pct < 70 ? 'danger' : 'ok', sla.pct !== null ? sla.pct + '%' : '–', 'SLA no prazo (mês)', sla.comSla ? `${{sla.noPrazo}} de ${{sla.comSla}} com SLA` : 'sem chamados com SLA')}}
-      ${{kpiTileStatic('', tt.mttrH !== null ? fmtH(tt.mttrH) : '–', 'Tempo médio de atendimento', 'chamados resolvidos no mês')}}
+      ${{kpiTileStatic('', ab.length, 'Abertos agora', `${{novos}} novos · ${{emAt}} em atendimento · ${{aguard}} aguardando cliente`, {{ t: 'TMS Admin — abertos agora', i: ab }})}}
+      ${{kpiTileStatic(atras ? 'danger' : 'ok', atras, 'Fora do prazo (SLA)', `${{venceHoje}} vencem hoje`, {{ t: 'TMS Admin — fora do prazo (SLA)', i: ab.filter(t => t.slaSolutionDate && parseDt(t.slaSolutionDate) < NOW) }})}}
+      ${{kpiTileStatic('', hojeRes.length, 'Resolvidos hoje', '', {{ t: 'TMS Admin — resolvidos hoje', i: hojeRes }})}}
+      ${{kpiTileStatic('', mesRes.length, 'Resolvidos no mês', `${{st.pctPrimeira}}% na 1ª resposta`, {{ t: 'TMS Admin — resolvidos no mês', i: mesRes }})}}
+      ${{kpiTileStatic(sla.pct !== null && sla.pct < 70 ? 'danger' : 'ok', sla.pct !== null ? sla.pct + '%' : '–', 'SLA no prazo (mês)', sla.comSla ? `${{sla.noPrazo}} de ${{sla.comSla}} com SLA` : 'sem chamados com SLA', {{ t: 'TMS Admin — SLA do mês', i: mesRes.filter(entraSla) }})}}
+      ${{kpiTileStatic('', tt.mttrH !== null ? fmtH(tt.mttrH) : '–', 'Tempo médio de atendimento', 'chamados resolvidos no mês', {{ t: 'TMS Admin — tempo médio de atendimento', i: mesRes.filter(r => r.createdDate && r.resolvedIn) }})}}
     </div>
     <table style="margin-top:12px;"><thead><tr><th>Cliente</th><th style="text-align:center;">Abertos agora</th><th style="text-align:center;">Resolvidos no mês</th></tr></thead><tbody>${{linhasCli || '<tr><td colspan="3" style="color:var(--text3);">Nenhum chamado destes clientes no período.</td></tr>'}}</tbody></table>`;
 }}
@@ -2720,8 +2720,8 @@ const metaMttr = metaMelhoria10(mttrMedia3Meses, true);
 const mttrBateMeta = bateMeta(mttrMesAtual, metaMttr, true);
 const tempoRealAtendimentoMesAtual = tempoRealAtendimentoMedioH(RESOLVED_MONTH);
 document.getElementById('kpiRowHistMttr').innerHTML =
-  kpiTileStatic(mttrBateMeta === null ? 'warn' : (mttrBateMeta ? 'ok' : 'danger'), mttrMesAtual !== null ? fmtH(mttrMesAtual) : '-', 'Tempo medio de atendimento (MTTR)', `mes corrente: ${{MONTH_LABELS['0']}} · exclui Melhoria · media 3m: ${{mttrMedia3Meses !== null ? fmtH(mttrMedia3Meses) : '-'}} · meta (10% menor que a media 3m): ${{metaMttr !== null ? fmtH(metaMttr) : '-'}} · ultimos 3 meses: ${{comparativoMttrSemMelhoria}}`) +
-  kpiTileStatic('neutral', tempoRealAtendimentoMesAtual !== null ? fmtH(tempoRealAtendimentoMesAtual) : '-', 'Tempo real de atendimento', `mes corrente: ${{MONTH_LABELS['0']}} · exclui Melhoria e o tempo em 'Aguardando Cliente' · so' calculavel pro mes corrente (historico de status nao mantido nos demais meses)`);
+  kpiTileStatic(mttrBateMeta === null ? 'warn' : (mttrBateMeta ? 'ok' : 'danger'), mttrMesAtual !== null ? fmtH(mttrMesAtual) : '-', 'Tempo medio de atendimento (MTTR)', `mes corrente: ${{MONTH_LABELS['0']}} · exclui Melhoria · media 3m: ${{mttrMedia3Meses !== null ? fmtH(mttrMedia3Meses) : '-'}} · meta (10% menor que a media 3m): ${{metaMttr !== null ? fmtH(metaMttr) : '-'}} · ultimos 3 meses: ${{comparativoMttrSemMelhoria}}`, {{ t: 'Tempo médio de atendimento — mês corrente (sem Melhoria)', i: RESOLVED_MONTH.filter(r => r.category !== 'Melhoria') }}) +
+  kpiTileStatic('neutral', tempoRealAtendimentoMesAtual !== null ? fmtH(tempoRealAtendimentoMesAtual) : '-', 'Tempo real de atendimento', `mes corrente: ${{MONTH_LABELS['0']}} · exclui Melhoria e o tempo em 'Aguardando Cliente' · so' calculavel pro mes corrente (historico de status nao mantido nos demais meses)`, {{ t: 'Tempo real de atendimento — mês corrente (sem Melhoria)', i: RESOLVED_MONTH.filter(r => r.category !== 'Melhoria') }});
 
 // Abre a lista de chamados (bugs) por tras de um dos 3 cards de ciclo de atendimento tecnico.
 function abrirModalBugMetrica(urgency, metrica) {{
@@ -3071,8 +3071,8 @@ function renderHistoricoMes(clienteFiltro) {{
   const mttrBateMetaF = bateMeta(mttrMesAtualF, metaMttrF, true);
   const tempoRealAtendimentoMesAtualF = tempoRealAtendimentoMedioH(clienteFiltro ? RESOLVED_MONTH.filter(r => r.clientOrg === clienteFiltro) : RESOLVED_MONTH);
   document.getElementById('kpiRowHistMttr').innerHTML =
-    kpiTileStatic(mttrBateMetaF === null ? 'warn' : (mttrBateMetaF ? 'ok' : 'danger'), mttrMesAtualF !== null ? fmtH(mttrMesAtualF) : '-', 'Tempo medio de atendimento (MTTR)', `mes corrente: ${{MONTH_LABELS['0']}} · exclui Melhoria · media 3m: ${{mttrMedia3MesesF !== null ? fmtH(mttrMedia3MesesF) : '-'}} · meta (10% menor que a media 3m): ${{metaMttrF !== null ? fmtH(metaMttrF) : '-'}} · ultimos 3 meses: ${{comparativoMttrSemMelhoriaF}}${{filtroSufixo}}`) +
-    kpiTileStatic('neutral', tempoRealAtendimentoMesAtualF !== null ? fmtH(tempoRealAtendimentoMesAtualF) : '-', 'Tempo real de atendimento', `mes corrente: ${{MONTH_LABELS['0']}} · exclui Melhoria e o tempo em 'Aguardando Cliente' · so' calculavel pro mes corrente${{filtroSufixo}}`);
+    kpiTileStatic(mttrBateMetaF === null ? 'warn' : (mttrBateMetaF ? 'ok' : 'danger'), mttrMesAtualF !== null ? fmtH(mttrMesAtualF) : '-', 'Tempo medio de atendimento (MTTR)', `mes corrente: ${{MONTH_LABELS['0']}} · exclui Melhoria · media 3m: ${{mttrMedia3MesesF !== null ? fmtH(mttrMedia3MesesF) : '-'}} · meta (10% menor que a media 3m): ${{metaMttrF !== null ? fmtH(metaMttrF) : '-'}} · ultimos 3 meses: ${{comparativoMttrSemMelhoriaF}}${{filtroSufixo}}`, {{ t: 'Tempo médio de atendimento — mês corrente (sem Melhoria)', i: (clienteFiltro ? RESOLVED_MONTH.filter(r => r.clientOrg === clienteFiltro) : RESOLVED_MONTH).filter(r => r.category !== 'Melhoria') }}) +
+    kpiTileStatic('neutral', tempoRealAtendimentoMesAtualF !== null ? fmtH(tempoRealAtendimentoMesAtualF) : '-', 'Tempo real de atendimento', `mes corrente: ${{MONTH_LABELS['0']}} · exclui Melhoria e o tempo em 'Aguardando Cliente' · so' calculavel pro mes corrente${{filtroSufixo}}`, {{ t: 'Tempo real de atendimento — mês corrente (sem Melhoria)', i: (clienteFiltro ? RESOLVED_MONTH.filter(r => r.clientOrg === clienteFiltro) : RESOLVED_MONTH).filter(r => r.category !== 'Melhoria') }});
 
   renderBugMetricsRow('kpiRowHistBugMedia', bugMetricsMediaF, 'Média');
   renderBugMetricsRow('kpiRowHistBugAlta', bugMetricsAltaF, 'Alta');
@@ -3202,11 +3202,11 @@ function renderClienteReport() {{
   const m3 = indicadores3MesesCliente(cliente);
 
   document.getElementById('kpiCliente').innerHTML =
-    kpiTileStatic('neutral', ind.total, 'Chamados no mes', `${{MONTH_LABELS[mesKey]}} · time Suporte · media 3m: ${{m3.total !== null ? Math.round(m3.total) : '-'}}`) +
-    kpiTileStatic('warn', ind.mttrH !== null ? fmtH(ind.mttrH) : '-', 'MTTR (tempo medio resolucao)', `${{monthItems.filter(r=>r.createdDate && r.resolvedIn).length}} chamados com tempo calculavel · media 3m: ${{m3.mttrH !== null ? fmtH(m3.mttrH) : '-'}}`) +
-    kpiTileStatic(ind.pctSla !== null && ind.pctSla < 70 ? 'danger' : 'ok', ind.pctSla !== null ? `${{ind.pctSla}}%` : '-', 'SLA no prazo', `${{ind.comSlaLength}} chamados com SLA definido · media 3m: ${{m3.pctSla !== null ? Math.round(m3.pctSla)+'%' : '-'}}`) +
-    kpiTileStatic('neutral', backlog, 'Backlog (em aberto agora)', 'chamados atualmente nao fechados deste cliente') +
-    kpiTileStatic(ind.reincidencia > 0 ? 'danger' : 'ok', ind.reincidencia, 'Reincidencia (reabertos)', `${{ind.pctReincidencia}}% do total do mes · media 3m: ${{Math.round(m3.pctReincidencia)}}%`);
+    kpiTileStatic('neutral', ind.total, 'Chamados no mes', `${{MONTH_LABELS[mesKey]}} · time Suporte · media 3m: ${{m3.total !== null ? Math.round(m3.total) : '-'}}`, {{ t: 'Chamados no mês — ' + cliente, i: monthItems }}) +
+    kpiTileStatic('warn', ind.mttrH !== null ? fmtH(ind.mttrH) : '-', 'MTTR (tempo medio resolucao)', `${{monthItems.filter(r=>r.createdDate && r.resolvedIn).length}} chamados com tempo calculavel · media 3m: ${{m3.mttrH !== null ? fmtH(m3.mttrH) : '-'}}`, {{ t: 'MTTR — ' + cliente, i: monthItems.filter(r=>r.createdDate && r.resolvedIn) }}) +
+    kpiTileStatic(ind.pctSla !== null && ind.pctSla < 70 ? 'danger' : 'ok', ind.pctSla !== null ? `${{ind.pctSla}}%` : '-', 'SLA no prazo', `${{ind.comSlaLength}} chamados com SLA definido · media 3m: ${{m3.pctSla !== null ? Math.round(m3.pctSla)+'%' : '-'}}`, {{ t: 'SLA — ' + cliente, i: monthItems.filter(entraSla) }}) +
+    kpiTileStatic('neutral', backlog, 'Backlog (em aberto agora)', 'chamados atualmente nao fechados deste cliente', {{ t: 'Backlog em aberto — ' + cliente, i: TICKETS.filter(t => t.clientOrg === cliente) }}) +
+    kpiTileStatic(ind.reincidencia > 0 ? 'danger' : 'ok', ind.reincidencia, 'Reincidencia (reabertos)', `${{ind.pctReincidencia}}% do total do mes · media 3m: ${{Math.round(m3.pctReincidencia)}}%`, {{ t: 'Reincidência — ' + cliente, i: monthItems.filter(r => foiReaberto(r)) }});
 
   // Backlog aberto por categoria e status — no mesmo formato do status report que o CS apresenta
   // ao cliente (contagem de categoria com detalhamento por status + tabela resumo Tipo/Quantidade).

@@ -37,7 +37,7 @@ tbody tr:hover td { background: var(--surface2); }
 
 V2_JS = r"""
 // ===== HOMOLOGACAO v2.1: graficos em SVG puro nos Indicadores =====
-function hmlBarras(meses, series, extra) {
+function hmlBarras(meses, series, extra, clk) {
   const W = 760, H = 230, pl = 32, pr = 6, pt = 12, pb = extra ? 42 : 30;
   const max = Math.max(1, ...series.flatMap(s => s.v));
   const ih = H - pt - pb, bw = (W - pl - pr) / meses.length, gw = bw * 0.72, sw = gw / series.length;
@@ -49,7 +49,7 @@ function hmlBarras(meses, series, extra) {
   meses.forEach((m, i) => {
     series.forEach((s, j) => {
       const v = s.v[i] || 0, h = ih * v / max, x = pl + i * bw + (bw - gw) / 2 + j * sw;
-      g += `<rect class="barra" x="${x.toFixed(1)}" y="${(pt + ih - h).toFixed(1)}" width="${(sw - 2).toFixed(1)}" height="${h.toFixed(1)}" rx="2" style="fill:${s.cor}"><title>${s.nome} · ${m}: ${v}</title></rect>`;
+      g += `<rect class="barra"${clk && clk(j, i) ? ' onclick="' + clk(j, i) + '" style="cursor:pointer;fill:' + s.cor + '"' : ''} x="${x.toFixed(1)}" y="${(pt + ih - h).toFixed(1)}" width="${(sw - 2).toFixed(1)}" height="${h.toFixed(1)}" rx="2" style="fill:${s.cor}"><title>${s.nome} · ${m}: ${v}</title></rect>`;
       if (v > 0 && bw > 34) g += `<text class="val" x="${(x + (sw - 2) / 2).toFixed(1)}" y="${(pt + ih - h - 4).toFixed(1)}" text-anchor="middle">${v}</text>`;
     });
     g += `<text class="eixo" x="${(pl + i * bw + bw / 2).toFixed(1)}" y="${H - (extra ? 20 : 10)}" text-anchor="middle">${m}</text>`;
