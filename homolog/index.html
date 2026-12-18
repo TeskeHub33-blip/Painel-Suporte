@@ -1983,8 +1983,8 @@ function tableHtmlHist(items, maxRows) {
 function slaStatusHtml(r) {
   if (!r.slaSolutionDate) return `<span style="color:var(--text3)">– Sem SLA</span>`;
   if (!entraSla(r)) return `<span style="color:var(--text3)">– Fora do SLA</span>`;
-  const noPrazo = slaNoPrazo(r);
-  return noPrazo ? `<span style="color:var(--ok); font-weight:700;">✓ No prazo</span>` : `<span style="color:var(--danger); font-weight:700;">✗ Fora do prazo</span>`;
+  const noPrazo = slaNoPrazo(r), est = r.slaEstimado ? ' <small style="color:var(--text3)">(prazo estimado)</small>' : '';
+  return (noPrazo ? `<span style="color:var(--ok); font-weight:700;">✓ No prazo</span>` : `<span style="color:var(--danger); font-weight:700;">✗ Fora do prazo</span>`) + est;
 }
 // Tabela de chamados resolvidos da aba Clientes — mesma base do tableHtmlHist, mas com Data de
 // abertura e status de SLA por chamado (pedido do usuario 2026-08-25).
